@@ -34,3 +34,13 @@ def acknowledge_terms(source_id: str) -> dict:
     a = {"version": TERMS_ACK_VERSION, "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
     put(f"terms_ack:{source_id}", a)
     return a
+
+
+def effective_num_ctx() -> int:
+    """Context size: environment override, else the value chosen with the model in the app, else the default."""
+    import os
+    from .config import get_settings
+    if os.environ.get("VOLTWRENCH_LLM_NUM_CTX"):
+        return get_settings().llm_num_ctx
+    v = get("llm_num_ctx")
+    return int(v) if v else get_settings().llm_num_ctx

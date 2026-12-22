@@ -26,7 +26,7 @@ log = logging.getLogger("voltwrench.ingestion")
 
 ALLOWED_EXT = {".html", ".htm", ".pdf", ".txt", ".md"}
 # Bump when parsing/chunking/extraction changes: stored documents with an older version are re-parsed in place.
-PARSER_VERSION = 4
+PARSER_VERSION = 5
 MAX_DECOMPRESSED = 64 * 1024 * 1024  # guard against compression bombs
 
 
@@ -87,10 +87,15 @@ def _store_document(c, src: Source, job_id: int, path: Path, raw: bytes, digest:
     prev = c.execute("SELECT id, content_hash, parser_version FROM documents WHERE doc_key=? AND status='active'",
                      (doc_key,)).fetchone()
     reparsed = False
+    kept_vecs: dict = {}
     if prev and prev["content_hash"] == digest:
         if prev["parser_version"] >= PARSER_VERSION:
             return "unchanged", prev["id"]
-        _delete_document(c, prev["id"])  # same content, better parser: replace in place
+        # Same content, better parser: replace in place, keeping embeddings of sections whose text is unchanged.
+        kept_vecs = {r["text"]: (r["embedding"], r["embedding_model"]) for r in c.execute(
+            "SELECT text, embedding, embedding_model FROM chunks WHERE document_id=? AND embedding IS NOT NULL",
+            (prev["id"],))}
+        _delete_document(c, prev["id"])
         prev, reparsed = None, True
     doc_id = f"{doc_key}@{digest[:12]}"
     if c.execute("SELECT 1 FROM documents WHERE id=?", (doc_id,)).fetchone():
@@ -143,6 +148,8 @@ def _store_document(c, src: Source, job_id: int, path: Path, raw: bytes, digest:
             (doc_id, i, ch.heading, ch.anchor, ch.kind, ch.text, json.dumps(ch.warnings)),
         )
         chunk_id = cur.lastrowid
+        if ch.text in kept_vecs:
+            c.execute("UPDATE chunks SET embedding=?, embedding_model=? WHERE id=?", (*kept_vecs[ch.text], chunk_id))
         c.execute("INSERT INTO chunks_fts(title, heading, body, chunk_id) VALUES (?,?,?,?)",
                   (doc.title, ch.heading, ch.text, chunk_id))
         ids = ident.extract(ch.text)

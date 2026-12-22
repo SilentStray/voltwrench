@@ -143,7 +143,7 @@ def resolve_model() -> str:
     s = get_settings()
     if s.llm_model:
         return s.llm_model
-    from ..db import get_conn
+    from ..db import get_conn  # noqa: F401  (settings table)
     r = get_conn().execute("SELECT value FROM settings WHERE key='llm_model'").fetchone()
     if r:
         return json.loads(r["value"])

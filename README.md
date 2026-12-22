@@ -37,6 +37,20 @@ See [COVERAGE.md](COVERAGE.md) for what has actually been tested against which m
    Data is stored in a `data` folder next to the program (portable), or in `%LOCALAPPDATA%\VoltWrench` if that folder isn't writable.
 3. On first start, the **Downloads & local AI** page shows your hardware tier, suggests models that fit it (one-click download), and lets you download the manuals you need.
 
+### Which AI model?
+
+The app detects your GPU and suggests models on its **Downloads & local AI** page. Measured on this project's
+52-question evaluation ([details](docs/benchmarks.md)):
+
+| Your graphics card | Suggested model | Result | Typical answer |
+|---|---|---|---|
+| 12-16 GB | `qwen3:14b` | 52/52 | 15-20 s |
+| 8 GB | `qwen3:8b` (8k context) or `qwen3:4b` | 49-51/52 | 7-10 s |
+| 6 GB | `qwen3:4b` (8k context) | 51/52 | ~7 s |
+| none / CPU | `qwen3:4b` | works, slower | - |
+
+Without any model, search, specifications and the manuals still work.
+
 ### From source (any OS)
 
 ```bash

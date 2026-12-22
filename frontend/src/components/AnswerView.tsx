@@ -58,6 +58,8 @@ export default function AnswerView({ r, onOpenSource }: { r: AskResponse; onOpen
                 <span className={`pill ${cls} type`}>{label}</span>
                 {s.weak_support && <span className="pill warn type" title="Few words in common with the cited source — check it">check source</span>}
                 {s.text}<Cites ids={s.citations || []} onCite={openSid} />
+                {(s.source_context?.length ? s.source_context.slice(0, 1) : s.quote ? [s.quote] : []).map((q: string, j: number) => (
+                  <div key={j} className="small muted" style={{ marginTop: 4 }}>Where this value appears in the manual: <q className="mono">{q}</q></div>))}
               </div>
             );
           })}
@@ -69,6 +71,16 @@ export default function AnswerView({ r, onOpenSource }: { r: AskResponse; onOpen
             <h3>Not established by the documentation</h3>
             <ul>{a.missing_information.map((m: string, i: number) => <li key={i}>{m}</li>)}</ul>
           </>}
+        </div>
+      )}
+
+      {(r as any).conflicts?.length > 0 && (
+        <div className="banner l3">
+          <h3>Documentation conflict — check which applies to your fastener</h3>
+          {(r as any).conflicts.map((cf: any, i: number) => (
+            <div key={i}><b>{cf.fastener}</b>
+              <ul>{cf.entries.map((e: any, j: number) => <li key={j}><b className="mono">{e.value}</b> — {e.title} <button className="cite" onClick={() => openSid(e.sid)}>{e.sid}</button><div className="small">{e.context}</div></li>)}</ul>
+            </div>))}
         </div>
       )}
 
