@@ -36,6 +36,7 @@ export default function DocPanel({ docId, chunkId, vehicleId, onOpen, onClose }:
           <tr><th>Publisher</th><td>{doc.publisher}</td></tr>
           <tr><th>Revision / date</th><td>{doc.revision || "not stated"}</td></tr>
           <tr><th>Applies to</th><td>{doc.models.join(", ") || "not declared"}{doc.generations.length ? ` — generation ${doc.generations.join(", ")}` : " — all variants (not restricted in title)"}{doc.drive_side ? ` — ${doc.drive_side} only` : ""}</td></tr>
+          {(doc.region || doc.config_labels?.length > 0) && <tr><th>Specific to</th><td>{[doc.region, ...(doc.config_labels || [])].filter(Boolean).join(" · ")}</td></tr>}
           {doc.applicability && <tr><th>Your vehicle</th><td>{doc.applicability.explanation}</td></tr>}
           <tr><th>Source</th><td>{doc.canonical_url ? <a href={doc.canonical_url} target="_blank" rel="noreferrer noopener">{doc.canonical_url}</a> : "local import"}</td></tr>
           <tr><th>Retrieved</th><td>{doc.retrieval_date} · hash <span className="mono">{doc.content_hash.slice(0, 12)}</span></td></tr>

@@ -20,7 +20,7 @@ touch the network or a real model.
 | API | Host-header (DNS rebinding) 421; sandbox CSP on raw documents; upload name sanitizing + attestation; access token |
 | Downloader (mock HTTP) | terms acknowledgement required; download + index + conditional 304 on refresh; stops on 403 and CAPTCHA; honours robots Disallow |
 
-## Evaluation suites (`openev eval <suite> [--no-llm] --out <file>`)
+## Evaluation suites (`voltwrench eval <suite> [--no-llm] --out <file>`)
 Run against the real, locally downloaded documentation and the configured local model. Release-blocking checks per
 case: no values in the final answer absent from the cited sources; no fabricated citations; no citation of a
 source not applicable to the vehicle; mode expectations for safety cases. Each report records timestamp, git

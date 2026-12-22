@@ -1,4 +1,4 @@
-// Thin typed client for the local OpenEV API. All requests go to the same origin (localhost).
+// Thin typed client for the local VoltWrench API. All requests go to the same origin (localhost).
 
 export type AttrStatus = "verified" | "user_supplied" | "inferred" | "unknown";
 export interface Attr { value: any; status: AttrStatus; source?: string | null; note?: string | null }

@@ -1,10 +1,10 @@
 # Architecture
 
-OpenEV Workshop is a single-user, local-first program: one Python process (FastAPI + SQLite) serving a React UI
+VoltWrench is a single-user, local-first program: one Python process (FastAPI + SQLite) serving a React UI
 inside a native window, with a local inference engine (Ollama) running beside it. No other services.
 
 ```
-┌──────────────── OpenEV Workshop.exe (desktop.py) ─────────────────┐
+┌──────────────── VoltWrench.exe (desktop.py) ─────────────────┐
 │ native window (pywebview → WebView2/WebKit)  ── http://127.0.0.1:<random port>
 │                                                                    │
 │  FastAPI (api/app.py)  ── Host-header check, optional token, CSP   │
@@ -19,7 +19,7 @@ inside a native window, with a local inference engine (Ollama) running beside it
 │   ├─ diagnostics/   repair projects + evidence rules               │
 │   ├─ recalls/       NHTSA (opt-in), cached offline                 │
 │   └─ netguard.py    every outbound request is checked              │
-│  SQLite (WAL, one connection per thread) — data/openev.sqlite3     │
+│  SQLite (WAL, one connection per thread) — data/voltwrench.sqlite3     │
 └───────────────┬────────────────────────────────────────────────────┘
                 │ loopback only
          Ollama (started/stopped by the program if installed)
@@ -79,16 +79,16 @@ output. Sources containing instruction-like text are withheld from the model and
 
 | Purpose | Allowed |
 |---|---|
-| inference | loopback only (LAN host only with explicit `OPENEV_ALLOW_REMOTE_INFERENCE`) |
+| inference | loopback only (LAN host only with explicit `VOLTWRENCH_ALLOW_REMOTE_INFERENCE`) |
 | documents | hosts of manifests that declare a download, only from a user-started download after terms acknowledgement |
 | online | NHTSA hosts only, only after the user enables online lookups |
 | anything else | refused |
 
-The desktop build binds to 127.0.0.1 on a random port. `openev serve` refuses a non-loopback address without
-`OPENEV_ACCESS_TOKEN`. A Host-header check blocks DNS-rebinding.
+The desktop build binds to 127.0.0.1 on a random port. `voltwrench serve` refuses a non-loopback address without
+`VOLTWRENCH_ACCESS_TOKEN`. A Host-header check blocks DNS-rebinding.
 
 ## Departures from the suggested structure
 
 The suggested multi-package layout (`packages/*`) is implemented as sub-packages of one Python package
-(`backend/openev/*`) — same boundaries, one install, simpler packaging (ADR-0001). Vector search uses NumPy over
+(`backend/voltwrench/*`) — same boundaries, one install, simpler packaging (ADR-0001). Vector search uses NumPy over
 embeddings stored in SQLite instead of LanceDB/Qdrant (ADR-0003).

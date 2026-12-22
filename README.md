@@ -1,11 +1,11 @@
-# OpenEV Workshop
+# VoltWrench
 
 **A free, open-source, local-first repair research assistant for Tesla vehicles.**
 Enter your car (VIN or details), describe what's not working, and get answers drawn *only* from the
 manufacturer's service documentation — with citations, the manufacturer's warnings shown verbatim, and an
 honest "the documentation doesn't cover this" when it doesn't.
 
-> OpenEV Workshop is an independent project. It is **not affiliated with, endorsed by, or sponsored by Tesla, Inc.**
+> VoltWrench is an independent project. It is **not affiliated with, endorsed by, or sponsored by Tesla, Inc.**
 > It contains **no manufacturer documentation**: each user downloads the public service manuals to their own
 > computer, from inside the program, under the publisher's terms.
 
@@ -33,8 +33,8 @@ See [COVERAGE.md](COVERAGE.md) for what has actually been tested against which m
 ## Install (Windows)
 
 1. Install **Ollama** from <https://ollama.com/download> (free, open source). Optional — manuals, search and specifications work without it.
-2. Download `OpenEV-Workshop-<version>-windows-x64.zip` from the Releases page, unzip anywhere, and run **OpenEV Workshop.exe**.
-   Data is stored in a `data` folder next to the program (portable), or in `%LOCALAPPDATA%\OpenEV Workshop` if that folder isn't writable.
+2. Download `VoltWrench-<version>-windows-x64.zip` from the Releases page, unzip anywhere, and run **VoltWrench.exe**.
+   Data is stored in a `data` folder next to the program (portable), or in `%LOCALAPPDATA%\VoltWrench` if that folder isn't writable.
 3. On first start, the **Downloads & local AI** page shows your hardware tier, suggests models that fit it (one-click download), and lets you download the manuals you need.
 
 ### From source (any OS)
@@ -46,12 +46,12 @@ uv venv --python 3.12 .venv && uv pip install --python .venv/Scripts/python.exe 
 # frontend
 cd ../frontend && npm ci && npm run build
 # run the desktop program
-cd ../backend && .venv/Scripts/python.exe -m openev.desktop
+cd ../backend && .venv/Scripts/python.exe -m voltwrench.desktop
 # or run as a local web app on http://127.0.0.1:8765
-.venv/Scripts/python.exe -m openev.cli serve
+.venv/Scripts/python.exe -m voltwrench.cli serve
 ```
 
-Build the standalone Windows program: `scripts/build_windows.ps1` → `dist/OpenEV Workshop/OpenEV Workshop.exe`.
+Build the standalone Windows program: `scripts/build_windows.ps1` → `dist/VoltWrench/VoltWrench.exe`.
 
 ## How answers are produced
 

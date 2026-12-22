@@ -116,6 +116,7 @@ export default function AnswerView({ r, onOpenSource }: { r: AskResponse; onOpen
               <div className="row small" style={{ marginTop: 4 }}><AuthorityPill authority={s.document.authority} /><ApplicabilityPill a={s.applicability} />
                 {s.document.procedure_id && <span className="mono muted">{s.document.procedure_id}</span>}
                 {s.document.revision && <span className="muted">rev. {s.document.revision}</span>}
+                {(s as any).specialist && <span className="pill danger" title="High-voltage, pyrotechnic or refrigerant work: listed for reference, never summarised by the AI">specialist procedure</span>}
                 {s.injection_flags.length > 0 && <span className="pill danger" title={s.injection_flags.join(", ")}>contains instruction-like text — withheld from AI</span>}</div>
             </div>
           ))}

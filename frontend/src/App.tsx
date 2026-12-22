@@ -73,7 +73,7 @@ export default function App() {
   return (
     <div className="shell">
       <nav className="sidebar" aria-label="Main">
-        <div className="brand">OpenEV Workshop</div>
+        <div className="brand">VoltWrench</div>
         <div className="brand-sub">Independent repair research · not affiliated with Tesla</div>
         <div className="nav">
           {PAGES.map(([id, icon, label]) => id.startsWith("sep") ? <div key={id} className="sep" /> : (

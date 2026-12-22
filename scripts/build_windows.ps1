@@ -1,4 +1,4 @@
-# Builds the standalone Windows program into dist\OpenEV Workshop\ and a portable zip.
+# Builds the standalone Windows program into dist\VoltWrench\ and a portable zip.
 # Requirements: Python 3.11+ with uv, Node.js 20+.
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot
@@ -22,11 +22,11 @@ $bad = Get-ChildItem -Recurse -File frontend\dist, sources, models -ErrorAction 
 if ($bad) { throw "Refusing to build: proprietary or data files found in bundle inputs:`n$($bad.FullName -join "`n")" }
 
 Write-Host "== PyInstaller"
-& backend\.venv\Scripts\pyinstaller.exe --noconfirm --clean --distpath dist --workpath build packaging\openev-workshop.spec
+& backend\.venv\Scripts\pyinstaller.exe --noconfirm --clean --distpath dist --workpath build packaging\voltwrench.spec
 
-$version = (& backend\.venv\Scripts\python.exe -c "import sys; sys.path.insert(0,'backend'); import openev; print(openev.__version__)").Trim()
-$zip = "dist\OpenEV-Workshop-$version-windows-x64.zip"
+$version = (& backend\.venv\Scripts\python.exe -c "import sys; sys.path.insert(0,'backend'); import voltwrench; print(voltwrench.__version__)").Trim()
+$zip = "dist\VoltWrench-$version-windows-x64.zip"
 if (Test-Path $zip) { Remove-Item $zip }
-Compress-Archive -Path "dist\OpenEV Workshop" -DestinationPath $zip
-Write-Host "Built: dist\OpenEV Workshop\OpenEV Workshop.exe"
+Compress-Archive -Path "dist\VoltWrench" -DestinationPath $zip
+Write-Host "Built: dist\VoltWrench\VoltWrench.exe"
 Write-Host "Zip:   $zip"

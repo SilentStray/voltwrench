@@ -1,0 +1,83 @@
+# Vehicle catalog: models and generations the application can describe.
+#
+# Rules:
+#  * Do not add date ranges, plants or configuration facts without a `basis` that names a source.
+#  * `model_years` is used ONLY to suggest a generation (status "inferred"); the user confirms it.
+#  * `doc_labels` lists variant labels that appear in official document titles and maps them to generations.
+#  * Unknown values stay null. A null is correct; a guess is a defect.
+#
+# The project is independent and not affiliated with or endorsed by Tesla, Inc. Model names are used only to
+# identify vehicles.
+
+make: Tesla
+
+# Mutually exclusive configuration labels as they appear in manual titles, e.g. "(Sport Brakes)".
+# If the car profile names one member of a group, procedures labelled with another member are not applicable.
+# Labels not in any group are only ever "uncertain" until the profile confirms them.
+config_groups:
+  brakes: ["Base Brakes", "Sport Brakes", "Performance Brakes", "Non-Performance Brakes"]
+  drivetrain: ["RWD", "AWD", "Dual Motor", "Single Motor", "Tri Motor"]
+  variant: ["Model 3 Standard", "Model Y Standard", "Long Range", "Performance"]
+models:
+  roadster:
+    name: Roadster (2008-2012)
+    generations:
+      - id: "1.5"
+        label: Roadster 1.5
+        basis: "Variant label used in Tesla's public Roadster Service Manual titles"
+      - id: "2.0"
+        label: Roadster 2.0
+        basis: "'2.0 Owner's Manual' listed on Tesla's public Roadster service page"
+      - id: "2.5"
+        label: Roadster 2.5
+        basis: "'2.5 Owner's Manual' listed on Tesla's public Roadster service page"
+    doc_labels:
+      "Roadster 1.5": ["1.5"]
+      "Roadster 2.x": ["2.0", "2.5"]
+      "2.x": ["2.0", "2.5"]          # e.g. "12V Battery (2.x) ..."
+    notes: >
+      The service manual distinguishes 'Roadster 1.5' and 'Roadster 2.x' procedures. Earlier
+      ('2008' / 1.0) cars are not separately labelled in the manual; their applicability is unknown
+      unless a document says otherwise.
+  model_s:
+    name: Model S
+    generations:
+      - {id: "2012-2020", label: "Model S 2012-2020", model_years: [2012, 2020],
+         basis: "Tesla service site labels: '2012-2020 Model S Service Manual' (checked 2026-12-22)"}
+      - {id: "2021+", label: "Model S 2021+", model_years: [2021, null],
+         basis: "Tesla service site labels: '2021+ Model S Service Manual' (checked 2026-12-22)"}
+    doc_labels: {}
+  model_x:
+    name: Model X
+    generations:
+      - {id: "2015-2020", label: "Model X 2015-2020", model_years: [2015, 2020],
+         basis: "Tesla service site labels: '2015-2020 Model X Service Manual' (checked 2026-12-22)"}
+      - {id: "2021+", label: "Model X 2021+", model_years: [2021, null],
+         basis: "Tesla service site labels: '2021+ Model X Service Manual' (checked 2026-12-22)"}
+    doc_labels: {}
+  model_3:
+    name: Model 3
+    generations:
+      - {id: "2017-2023", label: "Model 3 2017-2023", model_years: [2017, 2023],
+         basis: "Tesla service site labels: '2017-2023 Model 3 Service Manual' (checked 2026-12-22)"}
+      - {id: "2024+", label: "Model 3 2024+", model_years: [2024, null],
+         basis: "Tesla service site labels: '2024+ Model 3 Service Manual' (checked 2026-12-22)"}
+    doc_labels: {}
+  model_y:
+    name: Model Y
+    generations:
+      - {id: "2020-2024", label: "Model Y 2020-2024", model_years: [2020, 2024],
+         basis: "Tesla service site labels: '2020-2024 Model Y Service Manual' (checked 2026-12-22)"}
+      - {id: "2025+", label: "Model Y 2025+", model_years: [2025, null],
+         basis: "Tesla service site labels: '2025+ Model Y Service Manual' (checked 2026-12-22)"}
+    doc_labels: {}
+  cybertruck:
+    name: Cybertruck
+    generations: []
+    doc_labels: {}
+    notes: "Tesla publishes a single Cybertruck service manual; no generation split is documented."
+  semi:
+    name: Semi
+    generations: []
+    doc_labels: {}
+    notes: "No public Semi service documentation found (checked 2026-12-22)."

@@ -1,7 +1,7 @@
 # Candidate local models per hardware tier.
 #
 # These are STARTING POINTS, not claims that a model is best. Measure them on your own knowledge base with
-# `openev eval evaluations/<suite>.yaml` and keep whichever passes the release-blocking checks with the best
+# `voltwrench eval evaluations/<suite>.yaml` and keep whichever passes the release-blocking checks with the best
 # latency on your hardware. Only openly licensed models are listed; check each model's licence yourself.
 #
 # `ollama` is the model name used with `ollama pull`. Sizes are approximate download sizes.
@@ -35,4 +35,4 @@ tiers:
     label: 48 GB+ VRAM
     min_vram_gb: 46
     models:
-      - {ollama: "qwen3:32b", size_gb: 20, license: Apache-2.0, note: "Use a larger context (OPENEV_LLM_NUM_CTX)"}
+      - {ollama: "qwen3:32b", size_gb: 20, license: Apache-2.0, note: "Use a larger context (VOLTWRENCH_LLM_NUM_CTX)"}

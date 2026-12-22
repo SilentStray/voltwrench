@@ -11,7 +11,7 @@ license: "U.S. Government work (17 U.S.C. 105) - public domain in the U.S."
 terms_url: https://www.nhtsa.gov/nhtsa-datasets-and-apis
 terms_summary: "Public API offered for programmatic use. Rate-controlled; keep request volume low."
 permissions:
-  automated_retrieval: permitted    # still requires the user's explicit online opt-in (OPENEV_ONLINE=1)
+  automated_retrieval: permitted    # still requires the user's explicit online opt-in (VOLTWRENCH_ONLINE=1)
   local_indexing: permitted
   redistribution: permitted
 last_verified: "2026-12-22"

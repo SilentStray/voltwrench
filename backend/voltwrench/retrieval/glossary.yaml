@@ -1,0 +1,21 @@
+# Everyday terms -> the words manufacturer manuals use for the same thing. Used only to EXPAND search queries
+# (the original words are always kept). Add an entry when an evaluation shows users and manuals using different
+# words. Keep entries generic; never encode specifications here.
+cabin air filter: [combination filter, hvac filter, cabin filter]
+cabin filter: [combination filter, hvac filter]
+pollen filter: [combination filter, cabin filter]
+lug nut: [wheel nut, lug nuts, wheel assembly]
+lug nuts: [wheel nuts, wheel assembly]
+lug bolt: [wheel bolt, wheel assembly]
+wheel nut: [lug nut, wheel assembly]
+12v battery: [low voltage battery, lv battery, 12v auxiliary battery]
+low voltage battery: [12v battery, lv battery]
+windshield washer: [washer fluid, washer reservoir]
+wiper blade: [wiper arm, wiper blades]
+brake pads: [brake pad kit, pads]
+brake rotor: [brake disc, rotor]
+brake disc: [brake rotor, disc]
+ac: [a/c, air conditioning]
+air conditioning: [a/c, hvac]
+tyre: [tire]
+tyres: [tires]

@@ -1,6 +1,6 @@
 # Benchmarks
 
-Numbers only — no manual content. Reproduce with `openev eval evaluations/<suite>.yaml --out <file>`; each JSON report
+Numbers only — no manual content. Reproduce with `voltwrench eval evaluations/<suite>.yaml --out <file>`; each JSON report
 records timestamp, git commit, OS, GPU, backend, model, embedding model and dataset revision.
 
 ## 2026-12-22 — Roadster Service Manual suite (20 cases)

@@ -32,7 +32,7 @@ export default function Settings() {
         </tbody></table>
       </div>
       <div className="card small muted">
-        OpenEV Workshop is an independent open-source project. It is not affiliated with, endorsed by, or sponsored by Tesla, Inc.
+        VoltWrench is an independent open-source project. It is not affiliated with, endorsed by, or sponsored by Tesla, Inc.
         Vehicle and manual names identify the vehicles the documentation is for. Repairs are your responsibility: follow the manufacturer's
         procedures and warnings, and use a qualified professional for high-voltage, airbag, braking, steering or structural work.
       </div>

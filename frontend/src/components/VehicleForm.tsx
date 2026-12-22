@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { api, ATTR_LABELS, type Attr, type Vehicle } from "../api";
 import { ErrorText, StatusPill } from "./common";
 
-const PRIMARY = ["model", "generation", "model_year", "drive_side", "market", "firmware"];
-const MORE = ["production_date", "facility", "trim", "motor_config", "battery_config", "battery_chemistry",
+const PRIMARY = ["model", "generation", "model_year", "drive_side", "market", "trim", "firmware"];
+const MORE = ["production_date", "facility", "motor_config", "battery_config", "battery_chemistry",
   "lv_architecture", "infotainment_hw", "autopilot_hw", "retrofits", "component_revisions"];
 
 // Create or edit a vehicle. VIN decoding is local and conservative: decoded values are marked "inferred".
@@ -80,7 +80,8 @@ export default function VehicleForm({ vehicle, onSaved, onCancel }: {
       <select value={val("drive_side")} onChange={(e) => set("drive_side", e.target.value)}>
         <option value="">— unknown —</option><option value="LHD">Left-hand drive</option><option value="RHD">Right-hand drive</option>
       </select>);
-    else input = <input value={val(k)} onChange={(e) => set(k, e.target.value)} placeholder="unknown" inputMode={k === "model_year" ? "numeric" : undefined} />;
+    else input = <input value={val(k)} onChange={(e) => set(k, e.target.value)} inputMode={k === "model_year" ? "numeric" : undefined}
+      placeholder={k === "market" ? "e.g. North America, Europe, China" : k === "trim" ? "e.g. Performance, Sport Brakes, Standard" : "unknown"} />;
     return (
       <div className="attr-row" key={k}>
         <span>{ATTR_LABELS[k] ?? k}</span>{input}
@@ -108,7 +109,7 @@ export default function VehicleForm({ vehicle, onSaved, onCancel }: {
           <ul>{vinInfo.warnings.map((w: string, i: number) => <li key={i}>{w}</li>)}</ul>
           {vinInfo.valid_format && (online
             ? <button className="small" onClick={lookupVpic}>Verify with NHTSA vPIC (online)</button>
-            : <span className="muted">Online VIN verification is off (opt-in: set OPENEV_ONLINE=1).</span>)}
+            : <span className="muted">Online VIN verification is off (opt-in: set VOLTWRENCH_ONLINE=1).</span>)}
           {vpic && <pre className="mono" style={{ whiteSpace: "pre-wrap" }}>{JSON.stringify(vpic.result, null, 2)}</pre>}
         </div>
       )}

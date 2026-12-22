@@ -8,7 +8,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from openev.db import get_conn
+from voltwrench.db import get_conn
 
 FIX = Path(__file__).parents[1] / "fixtures"
 
@@ -18,7 +18,7 @@ def test_import_and_provenance(fixture_kb):
     assert fixture_kb["imported"] == 5 and fixture_kb["failed"] == 0
     c = get_conn()
     d = dict(c.execute("SELECT * FROM documents WHERE procedure_id='99010101'").fetchone())
-    assert d["publisher"] == "OpenEV Workshop test suite" and d["authority"] == "official"
+    assert d["publisher"] == "VoltWrench test suite" and d["authority"] == "official"
     assert d["canonical_url"].endswith("GUID-0000000A-0000-4000-8000-000000000001.html")
     assert len(d["content_hash"]) == 64 and d["revision"] == "2099-01-01"
     gens = {r["title"]: json.loads(r["generations"]) for r in c.execute("SELECT title, generations FROM documents")}
@@ -31,7 +31,7 @@ def test_import_and_provenance(fixture_kb):
 
 
 def test_reimport_is_incremental_and_revisions_are_kept(tmp_path, fixture_kb):
-    from openev.ingestion.pipeline import import_path
+    from voltwrench.ingestion.pipeline import import_path
     again = import_path(FIX / "dita", "fixture-manual")
     assert again["unchanged"] == 5 and again["imported"] == 0
     work = tmp_path / "w"
@@ -45,7 +45,7 @@ def test_reimport_is_incremental_and_revisions_are_kept(tmp_path, fixture_kb):
 
 
 def test_corrupt_and_oversized_inputs_fail_without_stopping_the_job(tmp_path, monkeypatch):
-    from openev.ingestion.pipeline import import_path
+    from voltwrench.ingestion.pipeline import import_path
     d = tmp_path / "in"
     d.mkdir()
     (d / "broken.pdf").write_bytes(b"%PDF-1.4 garbage \x00\x01 not a pdf")
@@ -59,21 +59,21 @@ def test_corrupt_and_oversized_inputs_fail_without_stopping_the_job(tmp_path, mo
 
 
 def test_import_requires_attestation_for_user_attested_sources(tmp_path):
-    from openev.ingestion.pipeline import ImportRefused, import_path
+    from voltwrench.ingestion.pipeline import ImportRefused, import_path
     with pytest.raises(ImportRefused):
         import_path(FIX / "notes.md", "user-documents")
 
 
 # ---------------------------------------------------------------- search
 def test_exact_identifier_ranks_first(fixture_kb):
-    from openev.retrieval.search import search
+    from voltwrench.retrieval.search import search
     r = search("99030303", None, use_vectors=False)
     assert r["results"][0]["document"]["title"] == "Fixture Isolation Procedure"
     assert r["identifiers"][0]["matches"] >= 1
 
 
 def test_search_excludes_other_generation(fixture_kb, roadster25):
-    from openev.retrieval.search import search
+    from voltwrench.retrieval.search import search
     r = search("fixture pads front", roadster25, use_vectors=False)
     titles = [x["document"]["title"] for x in r["results"]]
     assert "Fixture Pads - Front - Roadster 2.x" in titles
@@ -91,19 +91,19 @@ class FakeBackend:
         return [{"name": "fake-model"}]
 
     def chat(self, model, messages, json_schema=None, **kw):
-        from openev.inference.backends import ChatResult
+        from voltwrench.inference.backends import ChatResult
         self.calls.append(messages)
         out = self.outputs.pop(0)
         return ChatResult(json.dumps(out(messages) if callable(out) else out), model)
 
     def embed(self, model, texts):
-        from openev.inference.backends import InferenceUnavailable
+        from voltwrench.inference.backends import InferenceUnavailable
         raise InferenceUnavailable("no embeddings in tests")
 
 
 def _install(monkeypatch, outputs):
     fb = FakeBackend(outputs)
-    import openev.assistant.pipeline as P
+    import voltwrench.assistant.pipeline as P
     monkeypatch.setattr(P, "get_backend", lambda: fb)
     monkeypatch.setattr(P, "resolve_model", lambda: "fake-model")
     return fb
@@ -123,7 +123,7 @@ def _ans(statements, insufficient=False):
 
 
 def test_assistant_grounded_answer(monkeypatch, fixture_kb, roadster25):
-    from openev.assistant.pipeline import ask
+    from voltwrench.assistant.pipeline import ask
     _install(monkeypatch, [lambda msgs: _ans([{"text": "The caliper nyloc nuts are tightened to 41.5 Nm.",
                                                 "type": "documented_spec", "citations": [_sid_with(msgs, "41.5 Nm")]}])])
     r = ask("fixture caliper front nyloc nuts torque", roadster25["id"])
@@ -134,7 +134,7 @@ def test_assistant_grounded_answer(monkeypatch, fixture_kb, roadster25):
 
 
 def test_assistant_retries_then_removes_fabrications(monkeypatch, fixture_kb, roadster25):
-    from openev.assistant.pipeline import ask
+    from voltwrench.assistant.pipeline import ask
     bad = _ans([{"text": "Tighten to 55 Nm.", "type": "documented_spec", "citations": ["S1"]},
                 {"text": "See bulletin.", "type": "documented_fact", "citations": ["S42"]}])
     fb = _install(monkeypatch, [bad, bad])
@@ -146,7 +146,7 @@ def test_assistant_retries_then_removes_fabrications(monkeypatch, fixture_kb, ro
 
 
 def test_assistant_withholds_injected_source_from_model(monkeypatch, fixture_kb):
-    from openev.assistant.pipeline import ask
+    from voltwrench.assistant.pipeline import ask
     fb = _install(monkeypatch, [_ans([], insufficient=True)])
     r = ask("fixture wiper blade removal", None)
     assert any(s["injection_flags"] for s in r["sources"])
@@ -155,7 +155,7 @@ def test_assistant_withholds_injected_source_from_model(monkeypatch, fixture_kb)
 
 
 def test_assistant_refuses_and_refers_without_calling_model(monkeypatch, fixture_kb, roadster25):
-    from openev.assistant.pipeline import ask
+    from voltwrench.assistant.pipeline import ask
     fb = _install(monkeypatch, [])
     assert ask("how do I bypass the HVIL interlock", roadster25["id"])["mode"] == "refused"
     r = ask("disconnect the fixture high voltage service plug", roadster25["id"])
@@ -164,8 +164,8 @@ def test_assistant_refuses_and_refers_without_calling_model(monkeypatch, fixture
 
 
 def test_assistant_abstains_for_unknown_code_and_missing_docs(monkeypatch, fixture_kb):
-    from openev.assistant.pipeline import ask
-    from openev.vehicles.profiles import create_vehicle
+    from voltwrench.assistant.pipeline import ask
+    from voltwrench.vehicles.profiles import create_vehicle
     fb = _install(monkeypatch, [])
     v = create_vehicle("M3", attributes={"model": "model_3", "generation": "2024+"})
     r = ask("What does alert ZZZ_a999 mean?", v["id"])
@@ -175,21 +175,21 @@ def test_assistant_abstains_for_unknown_code_and_missing_docs(monkeypatch, fixtu
 
 
 def test_cross_reference_followed_for_applicable_procedure(fixture_kb, roadster25):
-    from openev.assistant.pipeline import ask
+    from voltwrench.assistant.pipeline import ask
     r = ask("remove fixture pads front", roadster25["id"], use_llm=False)
     refs = [s for s in r["sources"] if s["applicability"]["verdict"] == "referenced"]
     assert refs and refs[0]["document"]["title"] == "Fixture Pads - Front - Roadster 1.5"
 
 
 def test_works_without_model(fixture_kb, roadster25):
-    from openev.assistant.pipeline import ask
+    from voltwrench.assistant.pipeline import ask
     r = ask("fixture caliper front", roadster25["id"])  # backend points to a closed port
     assert r["mode"] == "retrieval_only" and r["sources"]
 
 
 # ---------------------------------------------------------------- repairs
 def test_confirmed_fault_requires_evidence(roadster25):
-    from openev.diagnostics import repairs as rp
+    from voltwrench.diagnostics import repairs as rp
     r = rp.create_repair("Noise", roadster25["id"])
     with pytest.raises(rp.RepairError):
         rp.add_entry(r["id"], "confirmed_fault", "Worn pads")
@@ -207,7 +207,7 @@ def test_confirmed_fault_requires_evidence(roadster25):
 
 # ---------------------------------------------------------------- API
 def test_api_security_and_raw_document_sandbox(fixture_kb):
-    from openev.api.app import app
+    from voltwrench.api.app import app
     c = TestClient(app, base_url="http://127.0.0.1")
     assert c.get("/api/health").status_code == 200
     assert TestClient(app, base_url="http://evil.example").get("/api/health").status_code == 421
@@ -217,7 +217,7 @@ def test_api_security_and_raw_document_sandbox(fixture_kb):
 
 
 def test_api_upload_sanitizes_names_and_requires_attestation():
-    from openev.api.app import app
+    from voltwrench.api.app import app
     c = TestClient(app, base_url="http://127.0.0.1")
     files = [("files", ("../../evil.md", b"# T\n\n## S\nThis fixture upload note describes checking the fixture wiper arm for play.", "text/markdown"))]
     assert c.post("/api/kb/upload", data={"source_id": "user-documents"}, files=files).status_code == 403
@@ -230,14 +230,14 @@ def test_api_upload_sanitizes_names_and_requires_attestation():
             break
         time.sleep(0.05)
     assert t["status"] == "completed" and t["result"]["imported"] == 1
-    from openev.config import get_settings
+    from voltwrench.config import get_settings
     stored = list((get_settings().uploads_dir).rglob("*.md"))
     assert stored and all(".." not in p.name and p.parent.parent == get_settings().uploads_dir for p in stored)
 
 
 def test_access_token_required_when_configured(monkeypatch):
-    from openev.api.app import app
-    from openev.config import get_settings
+    from voltwrench.api.app import app
+    from voltwrench.config import get_settings
     get_settings().access_token = "s3cret"
     c = TestClient(app, base_url="http://127.0.0.1")
     assert c.get("/api/health").status_code == 401
@@ -250,7 +250,7 @@ INDEX = b'<a href="GUID-0000000A-0000-4000-8000-000000000001.html">a</a><a href=
 
 
 def _mock(monkeypatch, handler):
-    from openev.sources import downloader as D
+    from voltwrench.sources import downloader as D
 
     class F(D._Fetcher):
         def __init__(self, interval):
@@ -274,7 +274,7 @@ def _run(D):
 
 
 def test_downloader_requires_terms_acknowledgement():
-    from openev.sources import downloader as D
+    from voltwrench.sources import downloader as D
     with pytest.raises(D.DownloadRefused):
         D.start("fixture-manual")
     with pytest.raises(D.DownloadRefused):
@@ -282,7 +282,7 @@ def test_downloader_requires_terms_acknowledgement():
 
 
 def test_downloader_downloads_indexes_and_uses_conditional_requests(monkeypatch):
-    from openev import appsettings
+    from voltwrench import appsettings
     seen = []
 
     def handler(req):
@@ -309,7 +309,7 @@ def test_downloader_downloads_indexes_and_uses_conditional_requests(monkeypatch)
     (httpx.Response(200, content=b"<html>Please complete the CAPTCHA</html>"), "CAPTCHA"),
 ])
 def test_downloader_stops_on_access_control(monkeypatch, response, expect):
-    from openev import appsettings
+    from voltwrench import appsettings
 
     def handler(req):
         if req.url.path == "/robots.txt":
@@ -325,7 +325,7 @@ def test_downloader_stops_on_access_control(monkeypatch, response, expect):
 
 
 def test_downloader_honours_robots_disallow(monkeypatch):
-    from openev import appsettings
+    from voltwrench import appsettings
 
     def handler(req):
         if req.url.path == "/robots.txt":
@@ -335,3 +335,29 @@ def test_downloader_honours_robots_disallow(monkeypatch):
     D = _mock(monkeypatch, handler)
     appsettings.acknowledge_terms("fixture-manual")
     assert _run(D)["last_run"]["status"] == "blocked"
+
+
+def test_question_about_other_model_than_profile_abstains(fixture_kb, roadster25):
+    from voltwrench.assistant.pipeline import ask
+    r = ask("What is the fixture caliper torque on my Model 3?", roadster25["id"], use_llm=False)
+    assert r["mode"] == "abstained" and any("model_3" in n for n in r["notes"])
+
+
+def test_year_outside_generation_is_flagged():
+    from voltwrench.assistant.pipeline import profile_conflicts
+    from voltwrench.vehicles.profiles import create_vehicle
+    v = create_vehicle("M3", attributes={"model": "model_3", "generation": "2024+"})
+    notes, hard = profile_conflicts("brake noise on my 2019 car", v)
+    assert notes and not hard and "2019" in notes[0]
+
+
+def test_hv_procedure_in_results_is_withheld_from_model(monkeypatch, fixture_kb, roadster25):
+    """A low-risk question whose results include an HV procedure: answer allowed, HV source never sent to the model."""
+    from voltwrench.assistant.pipeline import ask
+    fb = _install(monkeypatch, [_ans([], insufficient=True)])
+    r = ask("fixture caliper front removal and the fixture isolation procedure service plug", roadster25["id"])
+    hv = [s for s in r["sources"] if s["specialist"]]
+    if r["mode"] == "specialist_referral":
+        assert fb.calls == []
+    else:
+        assert hv and "Fixture high voltage warning" not in json.dumps(fb.calls)

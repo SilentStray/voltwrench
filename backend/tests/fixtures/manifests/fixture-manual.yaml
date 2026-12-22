@@ -1,6 +1,6 @@
 id: fixture-manual
 title: Fixture Service Manual (test data, invented)
-publisher: OpenEV Workshop test suite
+publisher: VoltWrench test suite
 authority: official
 doc_type: service_manual
 url: https://fixture.test/manual/

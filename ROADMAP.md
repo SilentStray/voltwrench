@@ -4,7 +4,7 @@ Status markers: ✅ done and tested · 🟡 partial · ⬜ not started. A featur
 
 ## Phase 0 — Research & architecture ✅
 ✅ Environment discovery · ✅ source availability & terms review (2026-12-22) · ✅ existing-project review ·
-✅ ADRs 0001–0008 · ✅ model evaluation design (`openev eval`) · ✅ coverage strategy (manifests + catalog)
+✅ ADRs 0001–0008 · ✅ model evaluation design (`voltwrench eval`) · ✅ coverage strategy (manifests + catalog)
 
 ## Phase 1 — Functional foundation ✅ (v0.1.0)
 ✅ Vehicle garage with attribute provenance · ✅ manual import (HTML/PDF/text) with attestation · ✅ provenance DB +

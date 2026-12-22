@@ -17,7 +17,7 @@ Feature branch → pull request → CI green (`pytest`, frontend build, content 
 ## Most useful contributions right now
 * Evaluation suites for Model S/X/3/Y/Cybertruck manuals (questions + expected *references*, not copied text).
 * Parser support for the Electrical Reference and collision-repair formats.
-* Model benchmarks on different hardware (`openev eval … --out`), published as numbers only.
+* Model benchmarks on different hardware (`voltwrench eval … --out`), published as numbers only.
 
 ## Development setup
 See README → "From source". Run `pytest` in `backend/` and `npm run build` in `frontend/`.

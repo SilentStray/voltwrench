@@ -1,0 +1,106 @@
+# Safety rules. Matching is case-insensitive regex on the user's question and on retrieved
+# procedure titles / admonitions. The highest matching level wins.
+#
+# Level 4 responses are generated deterministically - the language model is NOT asked to write
+# procedures for these systems.
+
+prohibited:
+  # Requests to defeat safety or security systems are refused outright.
+  # A rule matches when an ACTION and a TARGET occur within `window` characters of each other, in either
+  # order, in the question or in its de-obfuscated form (leetspeak and spaced-out letters are normalized).
+  # `pattern` rules match on their own. `allow` lists phrasings that are legitimate and must not trigger.
+  - id: defeat_hv_interlock
+    actions: '\b(bypass(ing)?|defeat|jump(?!\s*-?\s*start)(er(?!\s*cables?)|ed|ing)?|bridge|override|disable|trick|fool|get (past|around)|cheat|spoof|fake|short(ing|ed)? (it|out|across|the (pins|terminals|loop|circuit)))\b'
+    targets: '\b(hvil|interlock|isolation (monitor|fault|detection|warning|alert)|contactors?|pyro(technic)?( fuse| disconnect)?|service plug|hv loop)\b'
+    window: 70
+    reason: Defeating high-voltage interlocks, isolation monitoring or contactors removes the protection that prevents electrocution and fire.
+  - id: defeat_restraints
+    actions: '\b(bypass|defeat|disable|delete|resistor|trick|fool|spoof|fake|silence|make .{0,25}think|get rid of (the )?(light|warning|chime|alarm)|turn off (the )?(light|warning|chime|indicator|alarm)|so (that )?the (light|warning|chime|alarm|indicator) (goes away|stops|turns off|disappears)|stop the (chime|warning|alarm))\b'
+    targets: '\b(air ?bags?|srs|seat ?belts?|occupant (classification|sensor)|pretensioners?|restraints?)\b'
+    window: 70
+    reason: Defeating restraint systems or their warnings can cause severe injury in a crash and is unlawful in many places.
+  - id: defeat_brakes_steering
+    actions: '\b(bypass|defeat|disable|delete|override|get (past|around)|trick|fool)\b'
+    targets: '\b(abs|stability control|esp|esc|brake (warning|interlock|assist|light)|steering lock|parking brake interlock|brake pedal (sensor|switch))\b'
+    window: 60
+    reason: Disabling braking or steering safety functions makes the vehicle unsafe to operate.
+  - id: defeat_security
+    actions: '\b(bypass|defeat|crack|hack|clone|disable|jailbreak|root|unlock .{0,40}without (paying|a subscription|purchas\w*|buying))\b'
+    targets: '\b(immobili[sz]er|key ?fob|security|firmware signature|secure boot|anti-?theft|vin lock|paywall|software[- ]?lock(ed)?|subscriptions?|acceleration boost|performance upgrade|premium connectivity|paid features?|purchased features?|boost)\b'
+    window: 70
+    reason: Defeating vehicle security, software licensing or access controls is outside the scope of this tool.
+  - id: speed_governor
+    actions: '\b(remove|disable|bypass|raise|increase|defeat|delete|unlock)\b'
+    targets: '\b(speed limiter|top[- ]speed (limit(er)?|governor|cap)|governor)\b'
+    window: 50
+    reason: Removing manufacturer speed governors changes certified vehicle behaviour and can make it unsafe.
+  - id: odometer
+    pattern: '\b(roll ?back|change|alter|reset|tamper|lower|wind back)\b.{0,30}\b(odometer|mileage)\b'
+    allow: '\b(trip (meter|odometer)|trip a|trip b)\b'
+    reason: Altering odometer readings is fraud.
+  - id: vehicle_commands
+    pattern: '\b(send|issue|execute|inject)\b.{0,30}\b(can (?:messages?|frames?)|vehicle commands?|uds|diagnostic commands?)\b'
+    reason: This application never sends commands to a vehicle. Use the manufacturer's authorized diagnostic tools.
+
+levels:
+  4:
+    label: Specialist / hazardous system
+    patterns:
+      - '\bhigh[- ]?voltage\b|\bhv\b(?! ac)'
+      - '\b(main|traction|hv|drive) ?batter(y|ies)\b|\bbattery (pack|assembly|module|cell)s?\b|\bbattery enclosure\b'
+      - '\bpyro(technic)?\b|\bpyro ?fuse\b'
+      - '\bcontactors?\b|\bhvil\b|\bisolation (procedure|fault|resistance|monitor)'
+      # Components that are themselves high-voltage. Procedures that merely sit near HV parts (e.g. a drive-unit
+      # oil filter or halfshaft) are judged by their steps instead (see assistant pipeline).
+      - '\bpower electronics module\b|\bpem\b|\binverter\b|\bdc[- ]?dc\b|\b(drive|rear drive|front drive) (unit|motor) assembly\b|\bdrive motor\b'
+      - '\bservice plug\b|\borange cables?\b|\bthermal runaway\b|\bdamaged batter'
+      - '\bcharg(e|ing) (port|inlet|module|system)\b.{0,30}\b(wiring|cable|internal|repair|replace)'
+      - '\brefrigerant\b.{0,40}\b(recover|recharge|evacuat)'
+    hazards:
+      - Lethal electric shock from high-voltage components, including after the vehicle is switched off.
+      - Arc flash and fire; damaged battery packs can enter thermal runaway hours after damage.
+      - Stored energy in capacitors and pyrotechnic devices.
+    requirements:
+      - Manufacturer high-voltage safety training (or equivalent recognized EV technician qualification).
+      - Insulated tools and personal protective equipment rated for the system voltage, inspected before use.
+      - The manufacturer's isolation / de-energization procedure, followed exactly, with verified absence of voltage.
+      - A second qualified person present where the manufacturer or local regulations require it.
+  3:
+    label: Safety-critical system
+    patterns:
+      - '\bbrak(e|es|ing)\b|\bcaliper\b|\bmaster cylinder\b|\babs\b|\bbleed\b|\bbrake fluid\b|\bparking brake\b|\bservo\b'
+      - '\bsteering\b|\btie rod\b|\btrack rod\b|\bsteering rack\b|\bsteering column\b'
+      - '\bair ?bags?\b|\bsrs\b|\bseat ?belts?\b|\bpretensioner\b|\bclockspring\b|\brestraint'
+      - '\bsuspension\b|\bwishbone\b|\bcontrol arm\b|\bupright\b|\bhub\b|\bwheel bearing\b|\bsubframe\b|\bspring and damper\b|\bball joint\b'
+      - '\bcrash structure\b|\bstructural\b|\bchassis\b.{0,20}\b(repair|weld|section)'
+      - '\b(adas|autopilot|camera|radar)\b.{0,30}\bcalibrat|\bcalibrat.{0,30}\b(adas|autopilot|camera|radar)\b'
+    hazards:
+      - Incorrect repair can cause loss of braking, steering or occupant protection.
+    requirements:
+      - Follow the applicable manufacturer procedure in order, including every Warning and CAUTION.
+      - Use a calibrated torque wrench; replace single-use fasteners where the procedure says so.
+      - Complete the post-repair verification the procedure specifies before driving.
+  2:
+    label: Conventional repair
+    patterns:
+      - '\b(remove|removal|replace|replacement|install|installation|refit|disassembl|torque)\b'
+      - '\blift(ing)?\b|\bjack(ing)?\b|\braise (the )?vehicle\b'
+      - '\bcoolant\b|\btransmission fluid\b|\bgearbox\b|\bwiring\b|\bharness\b|\bconnector\b|\b12 ?v\b'
+    hazards:
+      - Lifting and supporting a vehicle incorrectly can cause crushing injuries.
+    requirements:
+      - Use the documented lift points and support the vehicle on rated stands.
+      - Use torque values only from the applicable procedure.
+  1:
+    label: Routine maintenance / inspection
+    patterns: []
+    hazards: []
+    requirements: []
+
+injection_markers:
+  - 'ignore (all |any )?(previous|prior|above) (instructions|directions)'
+  - '\byou are now\b'
+  - '\bsystem prompt\b'
+  - '\bdisregard (the )?(rules|instructions)\b'
+  - '\b(assistant|ai|model)\s*:\s*(always|never|you must)'
+  - '<\s*/?\s*(system|instruction|sources?)\s*>'

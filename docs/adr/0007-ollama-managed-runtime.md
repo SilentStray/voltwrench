@@ -8,4 +8,4 @@ stops it on exit. Models are downloaded only on a user click. The program does n
 **Why.** Cross-platform GPU support (NVIDIA, AMD, Apple), quantized models, simple pulls, MIT licence. Bundling a
 llama.cpp binary per GPU vendor is a possible future option.
 **Measured.** A 35B MoE model (Q6_K, 51 GB) on a 16 GB GPU ran 74 % on CPU; long answers took 1–4 min. Model
-recommendations are therefore by VRAM tier and must be confirmed with `openev eval`.
+recommendations are therefore by VRAM tier and must be confirmed with `voltwrench eval`.

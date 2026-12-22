@@ -36,7 +36,7 @@ export default function Setup({ ctx }: { ctx: Ctx }) {
         {!s.ollama.installed && (
           <div className="banner l3">
             <h3>The local AI engine (Ollama) is not installed</h3>
-            <p>OpenEV Workshop uses the free, open-source Ollama engine to run AI models privately on your computer.
+            <p>VoltWrench uses the free, open-source Ollama engine to run AI models privately on your computer.
               Install it from <a href={s.ollama.download_url} target="_blank" rel="noreferrer">{s.ollama.download_url}</a>, then come back here.
               Manuals, search and specifications work without it.</p>
           </div>
@@ -110,7 +110,7 @@ export default function Setup({ ctx }: { ctx: Ctx }) {
           <ul>
             <li>You decide whether downloading for your own repair research is appropriate where you live.</li>
             <li>The download is for use on this computer only. Do not share or republish the downloaded manuals.</li>
-            <li>OpenEV Workshop stops immediately if the website restricts access; it never logs in or bypasses protections.</li>
+            <li>VoltWrench stops immediately if the website restricts access; it never logs in or bypasses protections.</li>
           </ul>
           <div className="row">
             <button className="primary" onClick={() => act(async () => { await api.post(`/api/downloads/${terms.id}/acknowledge`); await api.post(`/api/downloads/${terms.id}/start`, {}); setTerms(null); })}>
