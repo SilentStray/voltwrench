@@ -1,0 +1,27 @@
+# Local data: downloaded manuals, databases, indexes, logs. NEVER commit (proprietary content).
+data/
+*.sqlite3
+*.sqlite3-*
+*.gguf
+evaluations/results/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Node / build
+node_modules/
+frontend/dist/
+build/
+dist/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+.claude/settings.local.json

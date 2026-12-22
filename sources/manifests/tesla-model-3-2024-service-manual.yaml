@@ -1,0 +1,23 @@
+id: tesla-model-3-2024-service-manual
+title: Model 3 Service Manual (2024+)
+publisher: Tesla, Inc.
+authority: official
+doc_type: service_manual
+url: https://service.tesla.com/docs/Model3/ServiceManual/2024/en-us/
+canonical_base_url: https://service.tesla.com/docs/Model3/ServiceManual/2024/en-us/
+parser: tesla_dita_html
+models: [model_3]
+generations: ["2024+"]
+generation_basis: "Tesla service site labels this manual '2024+ Model 3 Service Manual'"
+license: "Proprietary - (C) Tesla. No open licence published."
+terms_url: https://www.tesla.com/legal/terms
+terms_summary: >
+  Publicly reachable without login (checked 2026-12-22). No licence or redistribution grant found. Tesla's published terms (Payment Terms section of tesla.com/legal/terms) prohibit, "to the extent allowed by applicable law", scraping or extracting data from "Tesla Technology"; whether public service documentation falls under that definition is not stated. The user must read the terms and decide before downloading; downloads are started only by the user, rate-limited, never bypass access controls, and are never redistributed.
+permissions:
+  automated_retrieval: user_initiated   # downloads only when the user starts them and acknowledges the terms
+  local_indexing: user_attested
+  redistribution: not_permitted         # never commit, package or publish content, indexes or extracts
+download:
+  kind: dita_manual
+  index_url: https://service.tesla.com/docs/Model3/ServiceManual/2024/en-us/index.html
+last_verified: "2026-12-22"

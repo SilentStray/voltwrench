@@ -1,0 +1,17 @@
+id: user-documents
+title: User-imported documents
+publisher: (as stated by the user)
+authority: user
+doc_type: other
+url: null
+canonical_base_url: null
+parser: auto
+models: []
+license: "Determined by the user. The user attests they may possess and process the material."
+terms_url: null
+terms_summary: "Manual import of material the user is authorized to possess. Never redistributed."
+permissions:
+  automated_retrieval: not_permitted
+  local_indexing: user_attested
+  redistribution: not_permitted
+last_verified: null

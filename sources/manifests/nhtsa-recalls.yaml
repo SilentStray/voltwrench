@@ -1,0 +1,17 @@
+id: nhtsa-recalls
+title: NHTSA Recalls API
+publisher: U.S. National Highway Traffic Safety Administration
+authority: government
+doc_type: recall
+url: https://api.nhtsa.gov/recalls/recallsByVehicle
+canonical_base_url: https://www.nhtsa.gov/recalls
+parser: nhtsa_recalls_json
+models: [roadster, model_s, model_x, model_3, model_y, cybertruck, semi]
+license: "U.S. Government work (17 U.S.C. 105) - public domain in the U.S."
+terms_url: https://www.nhtsa.gov/nhtsa-datasets-and-apis
+terms_summary: "Public API offered for programmatic use. Rate-controlled; keep request volume low."
+permissions:
+  automated_retrieval: permitted    # still requires the user's explicit online opt-in (OPENEV_ONLINE=1)
+  local_indexing: permitted
+  redistribution: permitted
+last_verified: "2026-12-22"

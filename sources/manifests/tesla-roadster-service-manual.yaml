@@ -1,0 +1,27 @@
+id: tesla-roadster-service-manual
+title: Roadster Service Manual (2008-2012 Roadster)
+publisher: Tesla, Inc.
+authority: official
+doc_type: service_manual
+url: https://service.tesla.com/docs/Public/Roadster/ServiceManual/en-us/
+canonical_base_url: https://service.tesla.com/docs/Public/Roadster/ServiceManual/en-us/
+parser: tesla_dita_html
+models: [roadster]
+license: "Proprietary - (C) Tesla. No open licence published."
+terms_url: https://service.tesla.com/en-US/vehicle-models/Roadster   # also see https://www.tesla.com/legal/terms
+terms_summary: >
+  Publicly reachable without login. The Roadster service page states the material is provided as a
+  courtesy, without warranty, and that work by non-Tesla personnel is the user's responsibility. No
+  grant of redistribution or automated-access rights was found. robots.txt at service.tesla.com did
+  not return a robots file when checked.
+permissions:
+  automated_retrieval: user_initiated   # downloads only when the user starts them and acknowledges the terms
+  local_indexing: user_attested     # user imports pages they saved, for personal repair research
+  redistribution: not_permitted     # never commit, package or publish content, indexes or extracts
+last_verified: "2026-12-22"
+notes: >
+  Procedure titles carry 'Roadster 1.5' / 'Roadster 2.x' variant labels, mapped to generations by
+  the vehicle catalog. Pages without a label are not restricted to a generation within Roadster.
+download:
+  kind: dita_manual
+  index_url: https://service.tesla.com/docs/Public/Roadster/ServiceManual/en-us/index.html

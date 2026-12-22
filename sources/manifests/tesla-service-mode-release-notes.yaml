@@ -1,0 +1,17 @@
+id: tesla-service-mode-release-notes
+title: Service Mode Release Notes
+publisher: Tesla, Inc.
+authority: official
+doc_type: release_notes
+url: https://service.tesla.com/docs/Public/ServiceMode/release-notes.html
+canonical_base_url: https://service.tesla.com/docs/Public/ServiceMode/
+parser: generic_html
+models: [model_s, model_x, model_3, model_y, cybertruck]
+license: "Proprietary - (C) Tesla."
+terms_url: https://www.tesla.com/legal
+terms_summary: "Publicly reachable. No redistribution or automated-access grant found."
+permissions:
+  automated_retrieval: unknown
+  local_indexing: user_attested
+  redistribution: not_permitted
+last_verified: "2026-12-22"

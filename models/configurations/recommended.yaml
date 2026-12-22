@@ -1,0 +1,38 @@
+# Candidate local models per hardware tier.
+#
+# These are STARTING POINTS, not claims that a model is best. Measure them on your own knowledge base with
+# `openev eval evaluations/<suite>.yaml` and keep whichever passes the release-blocking checks with the best
+# latency on your hardware. Only openly licensed models are listed; check each model's licence yourself.
+#
+# `ollama` is the model name used with `ollama pull`. Sizes are approximate download sizes.
+embedding:
+  - {ollama: nomic-embed-text, size_gb: 0.3, license: Apache-2.0, note: "Default embedding model"}
+tiers:
+  - id: cpu
+    label: CPU only / under 8 GB VRAM
+    min_vram_gb: 0
+    models:
+      - {ollama: "qwen3:4b", size_gb: 2.6, license: Apache-2.0}
+  - id: vram8
+    label: 8 GB VRAM
+    min_vram_gb: 7.5
+    models:
+      - {ollama: "qwen3:8b", size_gb: 5.2, license: Apache-2.0}
+  - id: vram12
+    label: 12-16 GB VRAM (recommended)
+    min_vram_gb: 11.5
+    models:
+      - {ollama: "qwen3:14b", size_gb: 9.3, license: Apache-2.0}
+      - {ollama: "phi4:14b", size_gb: 9.1, license: MIT}
+      - {ollama: "qwen3:30b-a3b", size_gb: 19, license: Apache-2.0, note: "Mixture-of-experts; runs with partial CPU offload, needs 32 GB+ system RAM"}
+  - id: vram24
+    label: 24-32 GB VRAM
+    min_vram_gb: 23
+    models:
+      - {ollama: "qwen3:32b", size_gb: 20, license: Apache-2.0}
+      - {ollama: "mistral-small3.2:24b", size_gb: 15, license: Apache-2.0}
+  - id: vram48
+    label: 48 GB+ VRAM
+    min_vram_gb: 46
+    models:
+      - {ollama: "qwen3:32b", size_gb: 20, license: Apache-2.0, note: "Use a larger context (OPENEV_LLM_NUM_CTX)"}

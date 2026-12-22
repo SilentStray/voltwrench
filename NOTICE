@@ -1,0 +1,21 @@
+OpenEV Workshop
+Copyright 2026 The OpenEV Workshop contributors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+OpenEV Workshop is an independent project. It is not affiliated with, endorsed by, or sponsored by
+Tesla, Inc. or any other vehicle manufacturer. "Tesla", "Roadster", "Model S", "Model 3", "Model X",
+"Model Y", "Cybertruck" and "Semi" are trademarks of their respective owners and are used here only to
+identify the vehicles that user-supplied documentation applies to.
+
+This repository and its releases contain NO manufacturer documentation. Service manuals are downloaded
+by each user, to their own computer, from the publisher's website, under that publisher's terms.
+
+Third-party components (installed as dependencies, not vendored):
+  Python:  FastAPI (MIT), Starlette (BSD-3), Uvicorn (BSD-3), Pydantic (MIT), httpx (BSD-3),
+           Beautiful Soup 4 (MIT), pypdf (BSD-3), PyYAML (MIT), NumPy (BSD-3), python-multipart (Apache-2.0),
+           pywebview (BSD-3), PyInstaller (GPL-2.0 with bootloader exception; build tool only)
+  JS:      React / React DOM (MIT), Vite (MIT), TypeScript (Apache-2.0)
+  Runtime: Ollama (MIT) - installed separately by the user; models are downloaded by the user under
+           their own licences (see models/configurations/recommended.yaml).
+Government data: NHTSA recalls and vPIC are U.S. Government works (public domain in the U.S.).

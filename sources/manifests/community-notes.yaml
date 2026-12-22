@@ -1,0 +1,17 @@
+id: community-notes
+title: Community-contributed notes (user imported)
+publisher: (community; see each document)
+authority: community
+doc_type: community_note
+url: null
+canonical_base_url: null
+parser: auto
+models: []
+license: "Per document. Only import material whose licence allows it."
+terms_url: null
+terms_summary: "Community material is shown separately from official procedures and is never treated as authoritative."
+permissions:
+  automated_retrieval: not_permitted
+  local_indexing: user_attested
+  redistribution: not_permitted
+last_verified: null

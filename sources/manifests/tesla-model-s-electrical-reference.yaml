@@ -1,0 +1,17 @@
+id: tesla-model-s-electrical-reference
+title: Model S Electrical Reference
+publisher: Tesla, Inc.
+authority: official
+doc_type: electrical_reference
+url: https://service.tesla.com/docs/ModelS/ElectricalReference/
+canonical_base_url: https://service.tesla.com/docs/ModelS/ElectricalReference/
+parser: generic_html
+models: [model_s]
+license: "Proprietary - (C) Tesla."
+terms_url: https://service.tesla.com/
+terms_summary: "Not yet reviewed. Access may require a Tesla service account; do not bypass access controls."
+permissions:
+  automated_retrieval: unknown
+  local_indexing: user_attested
+  redistribution: not_permitted
+last_verified: null

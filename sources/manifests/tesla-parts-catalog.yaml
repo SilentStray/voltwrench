@@ -1,0 +1,17 @@
+id: tesla-parts-catalog
+title: Tesla Parts Catalog
+publisher: Tesla, Inc.
+authority: official
+doc_type: parts_catalog
+url: https://parts.tesla.com/
+canonical_base_url: https://parts.tesla.com/
+parser: none
+models: [roadster, model_s, model_x, model_3, model_y, cybertruck]
+license: "Proprietary."
+terms_url: https://parts.tesla.com/
+terms_summary: "Not reviewed. Linked to as an authoritative fitment source only; no content is acquired."
+permissions:
+  automated_retrieval: not_permitted
+  local_indexing: unknown
+  redistribution: not_permitted
+last_verified: null

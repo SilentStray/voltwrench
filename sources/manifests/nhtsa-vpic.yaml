@@ -1,0 +1,17 @@
+id: nhtsa-vpic
+title: NHTSA vPIC VIN Decoder API
+publisher: U.S. National Highway Traffic Safety Administration
+authority: government
+doc_type: vin_decoder
+url: https://vpic.nhtsa.dot.gov/api/
+canonical_base_url: https://vpic.nhtsa.dot.gov/
+parser: none
+models: [roadster, model_s, model_x, model_3, model_y, cybertruck, semi]
+license: "U.S. Government work - public domain in the U.S."
+terms_url: https://vpic.nhtsa.dot.gov/api/
+terms_summary: "Public API; automated traffic rate control applies. Sends the VIN to NHTSA when used."
+permissions:
+  automated_retrieval: permitted    # requires explicit online opt-in; discloses the VIN to NHTSA
+  local_indexing: permitted
+  redistribution: permitted
+last_verified: "2026-12-22"

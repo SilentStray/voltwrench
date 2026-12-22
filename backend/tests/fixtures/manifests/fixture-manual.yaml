@@ -1,0 +1,20 @@
+id: fixture-manual
+title: Fixture Service Manual (test data, invented)
+publisher: OpenEV Workshop test suite
+authority: official
+doc_type: service_manual
+url: https://fixture.test/manual/
+canonical_base_url: https://fixture.test/manual/
+parser: tesla_dita_html
+models: [roadster]
+license: Apache-2.0 (project test fixture)
+terms_url: null
+terms_summary: Invented test content.
+permissions:
+  automated_retrieval: user_initiated
+  local_indexing: permitted
+  redistribution: permitted
+download:
+  kind: dita_manual
+  index_url: https://fixture.test/manual/index.html
+last_verified: null
