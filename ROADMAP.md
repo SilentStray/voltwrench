@@ -32,12 +32,19 @@ references · ⬜ parts identification & supersessions (no permitted source yet)
 download option (figures are referenced but not downloaded)
 
 ## Phase 6 — Release 🟡
-✅ Windows standalone build script · ⬜ signed installer · ⬜ macOS/Linux packages · ✅ CI · ⬜ published benchmarks
-for several models · ✅ contribution & security docs
+✅ Windows standalone build script · ⬜ signed installer · ⬜ macOS/Linux packages · ✅ CI · ✅ published benchmarks
+for several models (docs/benchmarks.md) · ✅ contribution & security docs
 
 ## Known limitations (v0.1.0)
+* Ranking: some everyday phrasings still retrieve a neighbouring procedure first (e.g. "drive unit oil filter" →
+  electric oil pump, which escalates to level 4 because its steps remove the drive unit). Errs on the safe side;
+  the glossary (`retrieval/glossary.yaml`) is the place to fix such cases.
+* Configuration labels are matched as text against the profile's trim/options; users must enter options such as
+  "Sport Brakes" for configuration-specific procedures to be marked applicable (otherwise "uncertain").
 * Generation must be chosen by the user; model year only *suggests* it.
 * Pages without a variant label are treated as applying to every generation covered by that manual.
 * RHD/LHD: only labels in titles are used; an unlabelled page that has an RHD sibling is not flagged.
 * Lexical "support" of non-numeric claims is heuristic.
-* Large local models on mid-range GPUs are slow (1–4 min per answer measured with a 35B MoE on 16 GB VRAM).
+* Large local models on mid-range GPUs are slow (~50 s per answer with a 35B MoE on 16 GB VRAM); qwen3:14b
+  answered all 52 evaluation questions in 15-20 s on the same card.
+* Documentation conflicts are detected only for torque values with near-identical fastener wording.

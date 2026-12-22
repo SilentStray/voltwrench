@@ -5,7 +5,7 @@ jobs:
   content-guard:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Refuse proprietary/data files
         run: |
           bad=$(git ls-files | grep -E '(^data/|\.sqlite3$|\.gguf$|\.html\.gz$|^evaluations/results/)' || true)
@@ -15,8 +15,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy: {matrix: {os: [ubuntu-latest, windows-latest]}}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with: {python-version: "3.12"}
       - run: pip install -e "backend[dev]"
       - run: pytest -q
@@ -24,8 +24,8 @@ jobs:
   frontend:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with: {node-version: "22"}
       - run: npm ci && npm run build
         working-directory: frontend

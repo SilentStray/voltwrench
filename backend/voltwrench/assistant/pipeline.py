@@ -14,7 +14,9 @@ import logging
 import re
 import time
 
-from ..citations.validate import validate
+from ..citations.validate import relation_objects, validate
+from ..appsettings import effective_num_ctx
+from ..config import get_settings
 from ..db import get_conn, jloads, tx
 from ..inference.backends import InferenceUnavailable, get_backend, resolve_model
 from ..recalls.nhtsa import match_recalls
@@ -86,6 +88,111 @@ def _document_risk(doc: dict):
     return classify([(doc["title"], doc["title"]), (f'{doc["title"]} (procedure steps)', _procedure_steps(doc))])
 
 
+def _spec_lines(specs: list[dict], src_map: dict[str, str], limit: int = 40, per_round: int = 4,
+                question: str = "") -> list[str]:
+    """Compact list of documented values with the part description they belong to, in SOURCE RANK order and
+    round-robin across sources (so one big torque table cannot crowd out the procedure the question is about).
+    Imperial duplicates of a metric value in the same row are omitted (the row text still shows them)."""
+    order = {sid: i for i, sid in enumerate(src_map)}
+    q_objects = relation_objects(question)
+    per_src: dict[str, list[str]] = {}
+    seen = set()
+    for sp in sorted(specs, key=lambda x: (order.get(x.get("sid"), 99), x["id"])):
+        if sp.get("sid") not in src_map or sp["kind"] == "length" or sp["unit"] in ("lb-ft", "in-lb"):
+            continue
+        ctx = re.sub(r"\[Figure:[^\]]*\]", "", sp["context"])
+        ctx = re.sub(r"\s*TIP:.*$|\s*NOTE:.*$", "", ctx).strip(" |")
+        ctx = re.sub(r"\s+", " ", ctx)[:200]
+        key = (sp["value_text"], ctx[:80])
+        if key in seen:
+            continue
+        seen.add(key)
+        quals = f" [{'; '.join(sp['qualifiers'])}]" if sp.get("qualifiers") else ""
+        star = "★ " if q_objects and (relation_objects(ctx) & q_objects) else ""
+        per_src.setdefault(sp["sid"], []).append(f"- {star}{sp['value_text']} - {sp['sid']} - {ctx}{quals}")
+    out: list[str] = []
+    rnd = 0
+    while len(out) < limit and any(len(v) > rnd * per_round for v in per_src.values()):
+        for sid in sorted(per_src, key=lambda x: order.get(x, 99)):
+            out += per_src[sid][rnd * per_round:(rnd + 1) * per_round]
+        rnd += 1
+    out = out[:limit]
+    return sorted(out, key=lambda line: not line.startswith("- ★"))  # matching rows first, rank order kept
+
+
+_KEY_DROP = set("""step remove removing install installing refit tighten tightening loosen torque the a an and of lh rh
+left right new then from on in at with using x2 x3 x4 x5 x6 nm figure png jpg svg online en us""".split())
+
+
+def _fastener_key(context: str) -> str:
+    """Normalised description of WHICH fastener a value belongs to, without the destination ('to ...') and values.
+    'Step 2. Remove nuts (x3) securing compressor to mountings (torque 4 Nm).' -> 'nuts securing compressor'."""
+    first = re.split(r"(?<=\.)\s", context.strip(), maxsplit=2)
+    clause = next((c for c in first if not re.fullmatch(r"(?i)step \d+\.", c.strip())), context)
+    clause = re.sub(r"\[[^\]]*\]|\([^)]*\)", " ", clause.lower())
+    # The destination ("to the knuckle") is part of a fastener's identity: "caliper to bracket" and "caliper bracket
+    # to knuckle" are different bolts. Keep it, so only identically described fasteners can conflict.
+    words = [w for w in re.findall(r"[a-z]+", clause) if w not in _KEY_DROP]
+    return " ".join(words)
+
+
+def spec_conflicts(specs: list[dict], sid_titles: dict[str, str], sid_docs: dict[str, dict] | None = None) -> list[dict]:
+    """Same fastener description (incl. what it attaches to), different values, in different documents for the same
+    configuration -> an unresolved documentation conflict that must be shown to the user (never silently resolved)."""
+    sid_docs = sid_docs or {}
+    groups: dict[str, list[dict]] = {}
+    for sp in specs:
+        if sp["kind"] != "torque" or sp["unit"] != "Nm" or not sp.get("sid"):
+            continue
+        key = _fastener_key(sp["context"])
+        if len(key.split()) >= 4:
+            groups.setdefault(key, []).append(sp)
+    out = []
+    for key, items in groups.items():
+        # Compare each document's SET of values for this fastener: a row can legitimately hold two values
+        # (two-stage tightening), and two documents repeating the same pair do not conflict.
+        per_doc: dict[str, frozenset] = {}
+        scope: dict[str, tuple] = {}
+        for sp in items:
+            per_doc[sp["document_id"]] = per_doc.get(sp["document_id"], frozenset()) | {sp["value_text"]}
+            d = sid_docs.get(sp["sid"]) or {}
+            scope[sp["document_id"]] = (tuple(sorted(d.get("config_labels") or [])), d.get("region"), d.get("drive_side"))
+        # Documents for different configurations/regions/drive sides may legitimately differ.
+        by_scope: dict[tuple, set] = {}
+        for did, vals in per_doc.items():
+            by_scope.setdefault(scope[did], set()).add(vals)
+        scoped_conflict = any(len(v) > 1 for v in by_scope.values())
+        unscoped = [vals for did, vals in per_doc.items() if scope[did] == ((), None, None)]
+        if len(per_doc) > 1 and (scoped_conflict or len(set(unscoped)) > 1):
+            seen, entries = set(), []
+            for sp in items:
+                k = (sp["value_text"], sp["document_id"])
+                if k not in seen:
+                    seen.add(k)
+                    entries.append({"value": sp["value_text"], "sid": sp["sid"], "title": sid_titles.get(sp["sid"], ""),
+                                    "context": re.sub(r"\s*\[Figure:[^\]]*\]", "", sp["context"])[:300]})
+            out.append({"fastener": key, "entries": entries})
+    return out
+
+
+def _est_tokens(text: str) -> int:
+    return len(text) // 3 + 1  # conservative for technical English with numbers and identifiers
+
+
+def _fit_context(sources: list[dict], question: str, context: str) -> tuple[list[dict], int]:
+    """Keep sources in rank order while they fit num_ctx minus room for system prompt, question and answer.
+    Never truncate a source mid-way (a cut procedure could lose its warnings)."""
+    budget = effective_num_ctx() - 1800 - _est_tokens(prompts.SYSTEM_PROMPT + question + context)
+    kept, used = [], 0
+    for r in sources:
+        need = _est_tokens(r["text"]) + 60
+        if used + need > budget and kept:
+            continue
+        kept.append(r)
+        used += need
+    return kept, len(sources) - len(kept)
+
+
 def _specs_for(chunk_ids: list[int]) -> list[dict]:
     if not chunk_ids:
         return []
@@ -126,7 +233,7 @@ def ask(question: str, vehicle_id: int | None = None, repair_id: int | None = No
     t0 = time.time()
     question = (question or "").strip()[:4000]
     vehicle = get_vehicle(vehicle_id) if vehicle_id else None
-    resp: dict = {"question": question, "vehicle": describe_vehicle(vehicle), "mode": None, "risk": None,
+    resp: dict = {"question": question, "vehicle": describe_vehicle(vehicle), "mode": None, "risk": None, "conflicts": [],
                   "answer": None, "sources": [], "specs": [], "warnings": [], "recalls": [], "notes": [],
                   "validation": None, "excluded_not_applicable": [], "model": None, "timing": {}}
 
@@ -189,6 +296,12 @@ def ask(question: str, vehicle_id: int | None = None, repair_id: int | None = No
                         (f'{top["document"]["title"]} (procedure steps)', _procedure_steps(top["document"]))]
     risk = classify(risk_inputs)
     resp["sources"] = _sources_payload(results)
+    resp["conflicts"] = spec_conflicts(resp["specs"], {r["sid"]: r["document"]["title"] for r in results},
+                                       {r["sid"]: r["document"] for r in results})
+    for cf in resp["conflicts"]:
+        resp["notes"].append("The documentation gives different values for what looks like the same fastener ("
+                             + cf["fastener"] + "): " + "; ".join(f"{e['value']} in {e['title']}" for e in cf["entries"])
+                             + ". Compare the procedures to see which applies to your fastener.")
     resp["risk"] = risk.as_dict()
 
     v_model = attr_value(vehicle, "model")
@@ -249,6 +362,10 @@ def ask(question: str, vehicle_id: int | None = None, repair_id: int | None = No
     if any(r.get("doc_risk", 1) >= 4 for r in results):
         resp["notes"].append("Specialist (high-voltage / pyrotechnic / refrigerant) procedures in the results are listed "
                              "but were not summarised. Use them only with the required training and equipment.")
+    llm_sources, dropped = _fit_context(llm_sources, question, context)
+    if dropped:
+        resp["notes"].append(f"{dropped} lower-ranked source(s) were left out of the AI's context to fit the configured "
+                             "context size (they are still listed).")
     src_map = {r["sid"]: r["text"] for r in llm_sources}
     payload = [{"sid": r["sid"], "title": r["document"]["title"], "heading": r["heading"],
                 "publisher": r["document"]["publisher"], "authority": r["document"]["authority"],
@@ -256,7 +373,8 @@ def ask(question: str, vehicle_id: int | None = None, repair_id: int | None = No
                 "text": neutralize(r["text"])} for r in llm_sources]
     messages = [{"role": "system", "content": prompts.SYSTEM_PROMPT},
                 {"role": "user", "content": prompts.build_user_message(question, describe_vehicle(vehicle), payload,
-                                                                       context)}]
+                                                                       context, _spec_lines(resp["specs"], src_map, question=question),
+                                                                       resp["conflicts"])}]
     try:
         backend = get_backend()
         model = resolve_model()
@@ -264,7 +382,7 @@ def ask(question: str, vehicle_id: int | None = None, repair_id: int | None = No
         t1 = time.time()
         out, rep, attempts = None, None, 0
         for attempts in (1, 2):
-            res = backend.chat(model, messages, json_schema=prompts.ANSWER_SCHEMA)
+            res = backend.chat(model, messages, json_schema=prompts.ANSWER_SCHEMA, num_ctx=effective_num_ctx())
             try:
                 out = json.loads(res.content)
             except json.JSONDecodeError:
@@ -275,8 +393,9 @@ def ask(question: str, vehicle_id: int | None = None, repair_id: int | None = No
                 problems = [f"{x['text']!r}: {'; '.join(x['problems'])}" for x in rep.removed]
             if out is not None and rep is not None and rep.ok:
                 break
+            hint = [l for l in _spec_lines(resp["specs"], src_map, question=question) if l.startswith("- ★")]
             messages += [{"role": "assistant", "content": res.content},
-                         {"role": "user", "content": prompts.repair_message(problems)}]
+                         {"role": "user", "content": prompts.repair_message(problems, hint)}]
         resp["timing"]["llm_s"] = round(time.time() - t1, 2)
         resp["timing"]["llm_attempts"] = attempts
         resp["timing"]["prompt_tokens"] = res.prompt_tokens
@@ -306,7 +425,7 @@ def ask(question: str, vehicle_id: int | None = None, repair_id: int | None = No
         # The summary is free text: it is shown only if it carries no unvalidated values.
         from ..citations.validate import check_item
         ok, problems, _ = check_item({"text": resp["answer"]["summary"], "citations": list(src_map)}, src_map, False,
-                                     allowed_text=question)
+                                     allowed_text=question, require_quote=False)
         if not ok:
             resp["answer"]["summary"] = "(Model summary withheld: it contained values not found in the sources.)"
             resp["validation"]["summary_withheld"] = problems

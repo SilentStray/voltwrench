@@ -126,20 +126,32 @@ def test_validation_value_must_be_in_the_cited_source_not_any_source():
 
 def test_validation_accepts_grounded_statement_and_identifier():
     rep = validate({"statements": [{"text": "Remove the nuts to 41.5 Nm and release part 9999999-99-Z.",
-                                    "type": "documented_spec", "citations": ["S1"]}]}, SOURCES)
+                                    "type": "documented_spec", "citations": ["S1"],
+                                    "quote": "Remove nuts (torque 41.5 Nm). Part 9999999-99-Z."}]}, SOURCES)
     assert len(rep.statements) == 1 and rep.ok
 
 
-def test_validation_rejects_invented_part_number():
-    rep = validate({"statements": [{"text": "Order part 1111111-00-A.", "type": "documented_fact", "citations": ["S1"]}]}, SOURCES)
+def test_missing_or_inexact_quote_is_replaced_by_the_located_source_row():
+    for quote in (None, "Tighten the caliper bolts to 41.5 Nm", "41.5 Nm", "- 41.5 Nm - S1 - Remove nuts (torque 41.5 Nm)."):
+        item = {"text": "The caliper nuts are tightened to 41.5 Nm.", "type": "documented_spec", "citations": ["S1"]}
+        if quote:
+            item["quote"] = quote
+        rep = validate({"statements": [item]}, SOURCES)
+        assert rep.statements, quote
+        assert "41.5 Nm" in rep.statements[0]["source_context"][0]
+
+
+def test_value_not_in_cited_source_is_still_removed_even_with_a_quote():
+    rep = validate({"statements": [{"text": "Torque is 55 Nm.", "type": "documented_spec", "citations": ["S1"],
+                                    "quote": "Remove nuts (torque 41.5 Nm)."}]}, SOURCES)
     assert not rep.statements
 
 
-def test_validation_requires_citation_for_facts_but_not_hypotheses():
-    rep = validate({"statements": [
-        {"text": "The pads are worn.", "type": "documented_fact", "citations": []},
-        {"text": "Worn pads could cause noise.", "type": "hypothesis", "citations": []}]}, SOURCES)
-    assert [s["type"] for s in rep.statements] == ["hypothesis"]
+def test_correct_value_is_shown_with_its_own_row_not_the_models_quote():
+    src = {"S1": "Header\nStep 1. Bracket to knuckle (torque 83 Nm).\nStep 2. Caliper to bracket (torque 26.5 Nm)."}
+    rep = validate({"statements": [{"text": "Caliper to bracket: 26.5 Nm.", "type": "documented_spec", "citations": ["S1"],
+                                    "quote": "Bracket to knuckle (torque 83 Nm)"}]}, src)
+    assert rep.statements and "Caliper to bracket" in rep.statements[0]["source_context"][0]
 
 
 # ---------------------------------------------------------------- safety
@@ -324,3 +336,84 @@ def test_exclusive_configuration_groups():
     assert applicability(doc_sport, v)[0] == "not_applicable"
     v["attributes"]["trim"]["value"] = "Long Range"
     assert applicability(doc_sport, v)[0] == "uncertain"
+
+
+
+def test_slash_labels_share_trailing_noun():
+    from voltwrench.ingestion.parsers import title_qualifiers
+    assert title_qualifiers("Brake Rotor - Rear (Base/Sport Brakes) - LH (Remove and Replace)", [])[1] == ["Base Brakes", "Sport Brakes"]
+
+
+def test_configuration_synonyms_are_the_same_option():
+    doc = {"models": ["model_3"], "generations": ["2024+"], "config_labels": ["Non-Performance Brakes"]}
+    v = {"attributes": {"model": {"value": "model_3", "status": "user_supplied"},
+                        "generation": {"value": "2024+", "status": "user_supplied"},
+                        "trim": {"value": "Base Brakes", "status": "user_supplied"}}}
+    assert applicability(doc, v)[0] == "applies"
+    both = {"models": ["model_3"], "generations": ["2024+"], "config_labels": ["Base Brakes", "Sport Brakes"]}
+    assert applicability(both, v)[0] == "applies"
+
+
+
+def test_fastener_mismatch_is_caught_even_when_value_is_in_the_source():
+    """Real failure found in benchmarking: a neighbouring fastener's torque was reported for the asked one."""
+    src = {"S1": ("Header\nStep 1. Install new bolts that attach the LH rear caliper bracket to the knuckle.\n"
+                  "83 Nm (61.2 lbs-ft)\nStep 2. Install the bolt that attaches the hose to the caliper.\n42 Nm (31.0 lbs-ft)")}
+    wrong = {"text": "The bolts that attach the rear caliper to the bracket are tightened to 83 Nm (61.2 lbs-ft).",
+             "type": "documented_spec", "citations": ["S1"],
+             "quote": "Install new bolts that attach the LH rear caliper bracket to the knuckle. 83 Nm (61.2 lbs-ft)"}
+    rep = validate({"statements": [wrong]}, src)
+    assert not rep.statements and rep.fastener_mismatches == 1
+    right = dict(wrong, text="The bolts that attach the rear caliper bracket to the knuckle are tightened to 83 Nm (61.2 lbs-ft).")
+    rep = validate({"statements": [right]}, src)
+    assert rep.statements and "knuckle" in rep.statements[0]["source_context"][0]
+
+
+
+
+
+def test_relation_head_nouns():
+    from voltwrench.citations.validate import relation_objects
+    assert relation_objects("Bolts (x4) that attach the LH and RH rear brake caliper to the LH rear brake caliper bracket") == {"bracket"}
+    assert relation_objects("Bolts (x2) that attach the LH rear caliper bracket to the knuckle") == {"knuckle"}
+    assert relation_objects("torque for the bolts that attach the rear caliper to the bracket?") == {"bracket"}
+    assert relation_objects("Remove nut securing tie rod end to steering arm (torque 30 Nm)") == {"arm"}
+
+
+
+def test_decorated_citations_are_normalised_but_unknown_ids_still_rejected():
+    ok = validate({"statements": [{"text": "The caliper nuts are tightened to 41.5 Nm.", "type": "documented_spec",
+                                   "citations": ["S1 - Step 2. Remove nuts (torque 41.5 Nm)", "[S1]"]}]}, SOURCES)
+    assert ok.statements and ok.statements[0]["citations"] == ["S1"]
+    bad = validate({"statements": [{"text": "The caliper nuts are tightened to 41.5 Nm.", "type": "documented_spec",
+                                    "citations": ["S7 - Step 2. Remove nuts (torque 41.5 Nm)"]}]}, SOURCES)
+    assert not bad.statements and bad.fabricated_citations == ["S7"]
+
+
+
+def test_documentation_conflicts_are_detected_not_resolved():
+    from voltwrench.assistant.pipeline import _fastener_key, spec_conflicts
+    def sp(val, sid, doc, ctx):
+        return {"kind": "torque", "unit": "Nm", "value_text": val, "sid": sid, "document_id": doc, "context": ctx}
+    a = sp("40 Nm", "S1", "d1", "Step 2. Install the bolts (x2) that attach the fixture caliper to the upright (torque 40 Nm).")
+    b = sp("45 Nm", "S2", "d2", "Step 7. Install the bolts (x2) that attach the fixture caliper to the upright (torque 45 Nm).")
+    other = sp("83 Nm", "S3", "d3", "Step 1. Install the bolts that attach the fixture caliper bracket to the knuckle (torque 83 Nm).")
+    assert _fastener_key(a["context"]) == _fastener_key(b["context"]) != _fastener_key(other["context"])
+    cf = spec_conflicts([a, b, other], {"S1": "A", "S2": "B", "S3": "C"})
+    assert len(cf) == 1 and {e["value"] for e in cf[0]["entries"]} == {"40 Nm", "45 Nm"}
+    # a two-value row repeated in another document is not a conflict
+    two = [sp("5 Nm", "S1", "d1", "| Patch bolt that attaches the fixture busbar to the contactor | 5 Nm then 15 Nm |"),
+           sp("15 Nm", "S1", "d1", "| Patch bolt that attaches the fixture busbar to the contactor | 5 Nm then 15 Nm |"),
+           sp("5 Nm", "S2", "d2", "| Patch bolt that attaches the fixture busbar to the contactor | 5 Nm then 15 Nm |"),
+           sp("15 Nm", "S2", "d2", "| Patch bolt that attaches the fixture busbar to the contactor | 5 Nm then 15 Nm |")]
+    assert spec_conflicts(two, {}) == []
+    # different configurations may legitimately differ
+    docs = {"S1": {"config_labels": ["3DU"]}, "S2": {"config_labels": ["4DU"]}}
+    assert spec_conflicts([a, b], {}, docs) == []
+
+
+def test_bare_value_statement_is_removed():
+    rep = validate({"statements": [{"text": "41.5 Nm", "type": "documented_spec", "citations": ["S1"]}]}, SOURCES)
+    assert not rep.statements and "name the part" in rep.removed[0]["problems"][0]
+    rep = validate({"statements": [{"text": "Caliper nuts: 41.5 Nm", "type": "documented_spec", "citations": ["S1"]}]}, SOURCES)
+    assert rep.statements

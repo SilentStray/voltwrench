@@ -125,7 +125,8 @@ def _ans(statements, insufficient=False):
 def test_assistant_grounded_answer(monkeypatch, fixture_kb, roadster25):
     from voltwrench.assistant.pipeline import ask
     _install(monkeypatch, [lambda msgs: _ans([{"text": "The caliper nyloc nuts are tightened to 41.5 Nm.",
-                                                "type": "documented_spec", "citations": [_sid_with(msgs, "41.5 Nm")]}])])
+                                                "type": "documented_spec", "citations": [_sid_with(msgs, "41.5 Nm")],
+                                                "quote": "Remove nyloc nuts (x2) securing fixture caliper to upright (torque 41.5 Nm)."}])])
     r = ask("fixture caliper front nyloc nuts torque", roadster25["id"])
     assert r["mode"] == "answered", r
     assert r["answer"]["statements"][0]["text"].endswith("41.5 Nm.")
@@ -361,3 +362,18 @@ def test_hv_procedure_in_results_is_withheld_from_model(monkeypatch, fixture_kb,
         assert fb.calls == []
     else:
         assert hv and "Fixture high voltage warning" not in json.dumps(fb.calls)
+
+
+
+def test_context_budget_drops_whole_sources_not_text(monkeypatch, fixture_kb, roadster25):
+    from voltwrench.assistant.pipeline import ask
+    from voltwrench.config import get_settings
+    get_settings().llm_num_ctx = 2400  # tiny: only the top source fits
+    fb = _install(monkeypatch, [_ans([], insufficient=True)])
+    r = ask("fixture caliper front nyloc nuts torque", roadster25["id"])
+    sent = fb.calls[0][-1]["content"]
+    assert sent.count("<source id=") >= 1 and sent.count("<source id=") < len(r["sources"])
+    assert any("left out of the AI's context" in n for n in r["notes"])
+    for m in __import__("re").finditer(r'<source id="(S\d+)">(.*?)</source>', sent, __import__("re").S):
+        full = next(s for s in r["sources"] if s["sid"] == m.group(1))
+        assert full["excerpt"][:200].split("\n")[0] in m.group(2)  # sources are whole, not cut

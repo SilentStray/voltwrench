@@ -112,11 +112,16 @@ def applicability(doc: dict, vehicle: dict | None) -> tuple[str, str]:
         known = " ".join(str(attr_value(vehicle, a) or "") for a in _CONFIG_ATTRS).lower()
         if not any(lab.lower() in known for lab in labels):
             for lab in labels:
-                for group in (load_catalog().get("config_groups") or {}).values():
-                    if lab in group:
-                        sibling = next((g for g in group if g != lab and re.search(rf"\b{re.escape(g.lower())}\b", known)), None)
-                        if sibling:
-                            return "not_applicable", f"Procedure is for {lab}; vehicle profile says {sibling}."
+                for options in (load_catalog().get("config_groups") or {}).values():
+                    mine = next((o for o in options if lab.lower() in (x.lower() for x in o)), None)
+                    if mine is None:
+                        continue
+                    if any(re.search(rf"\b{re.escape(x.lower())}\b", known) for x in mine):
+                        return verdict, why  # a synonym of this option is in the profile
+                    other = next((x for o in options if o is not mine for x in o
+                                  if re.search(rf"\b{re.escape(x.lower())}\b", known)), None)
+                    if other and all(any(lab2.lower() in (x.lower() for x in o) for o in options) for lab2 in labels):
+                        return "not_applicable", f"Procedure is for {', '.join(labels)}; vehicle profile says {other}."
             notes.append(f"specific to configuration: {', '.join(labels)} — confirm your vehicle has it")
     if notes:
         return "uncertain", why + " " + "; ".join(notes).capitalize() + "."
