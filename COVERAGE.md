@@ -8,7 +8,7 @@ matches the parser on a sample) · ⬜ not available / not supported
 
 | Vehicle / generation | Service manual | Pages (index, 2026-12-22) | Parser | Evaluation suite | Electrical ref. | Collision | Owner's manual |
 |---|---|---|---|---|---|---|---|
-| Roadster 1.5 / 2.0 / 2.5 | ✅ | 328 | ✅ 328/328 imported, 0 failures | ✅ `evaluations/roadster-service-manual.yaml` | ⬜ | ⬜ | ⬜ |
+| Roadster 1.5 / 2.0 / 2.5 | ✅ | 328 | ✅ 328/328 imported, 0 failures | ✅ 20/20 with local LLM, 0 release-blocking ([benchmarks](docs/benchmarks.md)) | ⬜ | ⬜ | ⬜ |
 | Model S 2012-2020 | 🟢 | 1,138 | 🟢 same DITA format | ⬜ | ⬜ | ⬜ | ⬜ |
 | Model S 2021+ | 🟢 | 1,090 | 🟢 | ⬜ | ⬜ | ⬜ | ⬜ |
 | Model X 2015-2020 | 🟢 | 1,098 | 🟢 | ⬜ | ⬜ | ⬜ | ⬜ |
