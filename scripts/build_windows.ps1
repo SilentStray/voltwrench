@@ -27,13 +27,16 @@ Write-Host "== PyInstaller"
 & backend\.venv\Scripts\pyinstaller.exe --noconfirm --clean --distpath dist --workpath build packaging\voltwrench.spec
 
 $version = (& backend\.venv\Scripts\python.exe -c "import sys; sys.path.insert(0,'backend'); import voltwrench; print(voltwrench.__version__)").Trim()
+$exe = "dist\VoltWrench.exe"
 $zip = "dist\VoltWrench-$version-windows-x64.zip"
 if (Test-Path $zip) { Remove-Item $zip }
-Compress-Archive -Path "dist\VoltWrench" -DestinationPath $zip
+Compress-Archive -Path $exe -DestinationPath $zip
 
 Write-Host "== Guard: scan built artifact and generate SHA-256 (VW-006)"
-& backend\.venv\Scripts\python.exe scripts\check_release.py --artifact $zip --sha256 $zip
+& backend\.venv\Scripts\python.exe scripts\check_release.py --artifact $zip --sha256 $exe
 if ($LASTEXITCODE -ne 0) { throw "Artifact hygiene check failed." }
-Write-Host "Built: dist\VoltWrench\VoltWrench.exe"
+& backend\.venv\Scripts\python.exe scripts\check_release.py --sha256 $zip
+if ($LASTEXITCODE -ne 0) { throw "SHA-256 generation failed." }
+Write-Host "Built: $exe"
 Write-Host "Zip:   $zip"
-Write-Host "Hash:  $zip.sha256"
+Write-Host "Hash:  $exe.sha256 / $zip.sha256"
