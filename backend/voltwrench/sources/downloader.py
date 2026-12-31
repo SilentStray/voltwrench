@@ -255,7 +255,18 @@ def _run(src: Source, st: RunState, interval_s: float, import_after: bool, embed
         st.phase = "downloading"
         rows = c.execute("SELECT url, status, etag, last_modified FROM downloads WHERE source_id=? ORDER BY "
                          "CASE status WHEN 'pending' THEN 0 WHEN 'failed' THEN 1 ELSE 2 END, url", (src.id,)).fetchall()
-        for row in rows:
+        # Resuming an incomplete download: skip already-downloaded pages on disk and carry forward progress.
+        # Only when every page is already downloaded (0 pending/failed) does a new run perform conditional refresh.
+        def _is_complete(r) -> bool:
+            return r["status"] in ("done", "not_modified") and (dest / f"{r['url'].rsplit('/', 1)[-1]}.gz").exists()
+
+        remaining = [r for r in rows if not _is_complete(r)]
+        if remaining:
+            st.done = len(rows) - len(remaining)
+            work_rows = remaining
+        else:
+            work_rows = rows
+        for row in work_rows:
             if st.stop.is_set():
                 break
             url = row["url"]

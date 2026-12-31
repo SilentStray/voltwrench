@@ -309,6 +309,33 @@ def test_downloader_downloads_indexes_and_uses_conditional_requests(monkeypatch)
     assert s["last_run"]["not_modified"] == 2
 
 
+def test_downloader_resume_skips_completed_pages_and_keeps_progress(monkeypatch):
+    from voltwrench import appsettings
+    fetched_urls = []
+    fail_second = [True]
+
+    def handler(req):
+        if req.url.path == "/robots.txt":
+            return httpx.Response(404)
+        if req.url.path.endswith("index.html"):
+            return httpx.Response(200, content=INDEX)
+        fetched_urls.append(req.url.path)
+        if req.url.path.endswith("000000000002.html") and fail_second[0]:
+            return httpx.Response(404)
+        return httpx.Response(200, content=PAGE, headers={"etag": '"v1"'})
+
+    D = _mock(monkeypatch, handler)
+    appsettings.acknowledge_terms("fixture-manual")
+    s1 = _run(D)
+    assert s1["pages"].get("done") == 1 and s1["pages"].get("failed") == 1
+    # Resume: page 1 must NOT be re-fetched; only page 2 is fetched.
+    fetched_urls.clear()
+    fail_second[0] = False
+    s2 = _run(D)
+    assert s2["pages"] == {"done": 2}
+    assert len(fetched_urls) == 1 and fetched_urls[0].endswith("000000000002.html")
+
+
 @pytest.mark.parametrize("response,expect", [
     (httpx.Response(403), "403"),
     (httpx.Response(200, content=b"<html>Please complete the CAPTCHA</html>"), "CAPTCHA"),
