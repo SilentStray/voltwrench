@@ -628,6 +628,26 @@ def settings_online(body: dict = Body(...)):
     return {"online_enabled": appsettings.online_enabled()}
 
 
+@app.get("/api/updates/check")
+def updates_check():
+    from .. import updater
+    try:
+        return updater.check_update()
+    except (updater.UpdateError, Exception) as e:
+        _err(e, 502)
+
+
+@app.post("/api/updates/install")
+def updates_install():
+    from .. import updater
+    try:
+        return updater.install_latest()
+    except updater.UpdateError as e:
+        _err(e, 409)
+    except Exception as e:
+        _err(e, 502)
+
+
 # ---------------------------------------------------------------- frontend
 _DIST = REPO_ROOT / "frontend" / "dist"
 if _DIST.exists():

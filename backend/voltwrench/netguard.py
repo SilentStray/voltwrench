@@ -24,6 +24,14 @@ ONLINE_ALLOWLIST = {
     "vpic.nhtsa.dot.gov": "NHTSA vPIC VIN decoder (US government, public data)",
 }
 
+# Hosts the application may contact ONLY when the user explicitly checks for or installs an app update.
+UPDATE_ALLOWLIST = {
+    "api.github.com",
+    "github.com",
+    "objects.githubusercontent.com",
+    "release-assets.githubusercontent.com",
+}
+
 
 class OutboundBlocked(Exception):
     pass
@@ -66,6 +74,10 @@ def check_url(url: str, purpose: str) -> None:
         if host not in ONLINE_ALLOWLIST:
             raise OutboundBlocked(f"Host {host!r} is not on the online-services allowlist.")
         return
+    if purpose == "updates":
+        if host in UPDATE_ALLOWLIST:
+            return
+        raise OutboundBlocked(f"Host {host!r} is not on the GitHub release update allowlist.")
     raise OutboundBlocked(f"Unknown outbound purpose {purpose!r}")
 
 
@@ -76,12 +88,12 @@ def _hook(purpose: str):
     return hook
 
 
-def guarded_client(purpose: str, timeout: float = 30.0) -> httpx.Client:
+def guarded_client(purpose: str, timeout: float = 30.0, follow_redirects: bool = False) -> httpx.Client:
     # trust_env=False: never route through system proxies implicitly.
     return httpx.Client(
         timeout=timeout,
         trust_env=False,
-        follow_redirects=False,
+        follow_redirects=follow_redirects,
         event_hooks={"request": [_hook(purpose)]},
         headers={"User-Agent": "VoltWrench/0.1 (+local-first right-to-repair tool)"},
     )
