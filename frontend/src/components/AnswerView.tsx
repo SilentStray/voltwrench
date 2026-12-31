@@ -44,31 +44,59 @@ export default function AnswerView({ r, onOpenSource }: { r: AskResponse; onOpen
         </div>
       )}
 
+      {(r as any).resolution && (r as any).resolution.status !== "not_applicable_question" && r.mode !== "refused" && r.mode !== "specialist_referral" && (() => {
+        const res = (r as any).resolution;
+        if (res.status === "verified") return (
+          <div className="banner l1">
+            <h3>Documented specification (from the manual record)</h3>
+            {res.groups.slice(0, 1).map((g: any, i: number) => (
+              <div key={i}>
+                <div className="row">{g.values.map((v: any, j: number) => <span key={j} className="spec-value" style={{ fontSize: "1.4rem" }}>{g.values.length > 1 ? `Stage ${v.stage}: ` : ""}{v.value}</span>)}</div>
+                <div className="small mono" style={{ marginTop: 6 }}>{g.row}</div>
+                {g.qualifiers.length > 0 && <div className="small" style={{ color: "var(--warn)" }}>{g.qualifiers.join(" · ")}</div>}
+              </div>))}
+            <div className="small">Source{res.groups.length > 1 ? "s" : ""}: {res.groups.map((g: any, i: number) => <span key={i}>{g.title} <button className="cite" onClick={() => openSid(g.sid)}>{g.sid}</button> </span>)}</div>
+            {res.related?.length > 0 && <div className="small" style={{ marginTop: 6 }}>Related rows with a different destination (not this fastener): {res.related.map((x: any, i: number) => <div key={i} className="mono">{x.value} — {x.row} ({x.title})</div>)}</div>}
+          </div>);
+        return (
+          <div className="banner l3">
+            <h3>{res.status === "conflict" ? "The documentation disagrees — no single value is given" : res.status === "ambiguous" ? "Several documented values could match — no single value is given" : "No documented value could be confirmed for the part described"}</h3>
+            <ul>{(res.reasons || []).map((x: string, i: number) => <li key={i}>{x}</li>)}</ul>
+            {res.groups?.length > 0 && <><b>Candidate rows (not a recommendation):</b>
+              {res.groups.map((g: any, i: number) => <div key={i} className="small" style={{ marginTop: 4 }}><span className="mono">{g.values.map((v: any) => v.value).join(" then ")}</span> — <span className="mono">{g.row}</span> ({g.title} <button className="cite" onClick={() => openSid(g.sid)}>{g.sid}</button>)</div>)}</>}
+          </div>);
+      })()}
+
       {(r.mode === "answered" || r.mode === "abstained" || r.mode === "retrieval_only") && (
         <div className="card">
           {r.mode === "abstained" && <div className="banner abstained"><h3>Documentation insufficient</h3>
             <p style={{ margin: 0 }}>The imported documentation does not establish an answer. Nothing below is a guess.</p></div>}
           {r.mode === "retrieval_only" && <div className="banner abstained"><h3>Documentation results only</h3>
             <p style={{ margin: 0 }}>No AI summary — review the matching documentation below.</p></div>}
-          {a.summary && <p style={{ fontSize: "1.05rem" }}>{a.summary}</p>}
+          {a.summary && <p style={{ fontSize: "1.05rem" }}>{a.summary_is_ai && <span className="pill neutral" style={{ marginRight: 6 }} title="Written by the local AI from the cited sources; not a specification">AI summary</span>}{a.summary}</p>}
           {(a.statements || []).map((s: any, i: number) => {
             const [cls, label] = TYPE_LABEL[s.type] ?? ["neutral", s.type];
             return (
               <div className="stmt" key={i}>
-                <span className={`pill ${cls} type`}>{label}</span>
+                <span className={`pill ${cls} type`}>{label}</span><span className="pill neutral type" title="Wording by the local AI, checked against the cited source; values are shown only from manual records">AI wording</span>
                 {s.weak_support && <span className="pill warn type" title="Few words in common with the cited source — check it">check source</span>}
                 {s.text}<Cites ids={s.citations || []} onCite={openSid} />
-                {(s.source_context?.length ? s.source_context.slice(0, 1) : s.quote ? [s.quote] : []).map((q: string, j: number) => (
-                  <div key={j} className="small muted" style={{ marginTop: 4 }}>Where this value appears in the manual: <q className="mono">{q}</q></div>))}
+                {(s.specs || []).map((x: any, j: number) => (
+                  <div key={j} className="card tight" style={{ margin: "6px 0 0" }}>
+                    <span className="spec-value">{x.value}</span>{x.value_group === "sequence" && <span className="pill info" style={{ marginLeft: 6 }}>stage {x.stage}</span>}
+                    <span className="small muted"> — manual row ({x.title}) <button className="cite" onClick={() => openSid(x.sid)}>{x.sid}</button></span>
+                    <div className="small mono">{x.row}</div>
+                    {x.qualifiers?.length > 0 && <div className="small" style={{ color: "var(--warn)" }}>{x.qualifiers.join(" · ")}</div>}
+                  </div>))}
               </div>
             );
           })}
           {(a.next_steps || []).length > 0 && <>
-            <h3>Suggested next steps</h3>
+            <h3>Suggested next steps <span className="pill neutral">AI suggestion</span></h3>
             <ol>{a.next_steps.map((s: any, i: number) => <li key={i}>{s.text}<Cites ids={s.citations || []} onCite={openSid} /></li>)}</ol>
           </>}
           {(a.missing_information || []).length > 0 && <>
-            <h3>Not established by the documentation</h3>
+            <h3>Not established by the documentation <span className="pill neutral">AI wording</span></h3>
             <ul>{a.missing_information.map((m: string, i: number) => <li key={i}>{m}</li>)}</ul>
           </>}
         </div>
