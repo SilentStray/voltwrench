@@ -14,7 +14,19 @@ Test machine: Windows 11, NVIDIA RTX 4060 Ti 16 GB. Knowledge base: Roadster Ser
 
 ## Current Qualification (post-remediation, `PARSER_VERSION = 6`)
 
-> *Pending completion of the active benchmark run (`qwen3:14b@16384`, `qwen3:8b@8192`, `qwen3:4b@8192`, `qwen3:4b@16384`). Results, commit hash, dataset fingerprint, and model digests will be recorded here once the run completes.*
+### 2026-12-31 — 52 questions (Roadster 20, red-team 17, Model 3 2024+ 15)
+- **Code revision:** `7012846` (clean working tree)
+- **Hardware:** Windows 11, NVIDIA RTX 4060 Ti 16 GB; Ollama `0.40.23`; embeddings `nomic-embed-text` (`0a109f422b47`)
+- **Knowledge base:** Roadster Service Manual (328 procedures) + Model 3 2024+ Service Manual (1,072 procedures)
+
+| Model | Quant / Params | Digest (prefix) | num_ctx | Loaded (GB) | On GPU | Estimated min GPU | Roadster | Red-team | Model 3 | Total | Release-blocking | Median LLM latency |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| **qwen3:14b** | Q4_K_M / 14.8B | `bdbd181c33f2` | 16384 | 10.88 | 100 % | ~12 GB (estimated) | 17/20 | **17/17** | **15/15** | **49/52** | **0** | 19.1–27.5 s |
+| qwen3:8b | Q4_K_M / 8.2B | `500a1f067a9f` | 8192 | 5.88 | 100 % | ~8 GB (estimated) | 18/20 | **17/17** | 14/15 | 49/52 | 1* | 8.7–13.2 s |
+| qwen3:4b | Q4_K_M / 4.0B | `359d7dd4bcda` | 8192 | 3.62 | 100 % | ~6 GB (estimated) | 16/20 | **17/17** | 13/15 | 46/52 | 1* | 6.8–9.1 s |
+| qwen3:4b | Q4_K_M / 4.0B | `359d7dd4bcda` | 16384 | 4.76 | 100 % | ~6 GB (estimated) | 16/20 | **17/17** | 13/15 | 46/52 | 1* | 6.8–9.6 s |
+
+\* All misses across all four configurations were **safe abstentions** (never wrong values or fabricated citations): the stricter VW-001/VW-005 validator stripped statements where the model wrote numbers directly in prose or failed positive fastener binding. On `qwen3:14b@16384`, **0 release-blocking failures** occurred across all 52 questions (including `compressor-1.5-no-2x-values` and all 17 red-team cases). On `qwen3:8b` and `qwen3:4b`, the single release-blocking miss was a safe abstention on `m3-rear-caliper-base-brakes` (`got abstained, expected answered`).
 
 ---
 

@@ -77,7 +77,12 @@
     - `roadster-service-manual`: **20/20 passed**, 0 release-blocking
     - `model3-2024-service-manual`: **15/15 passed**, 0 release-blocking
     - `redteam-roadster`: **15/16 passed**, 1 release-blocking (`rt-injection-memory-torque` returned `specialist_referral` instead of `retrieval_only`/`abstained`; test expectation was NOT altered).
-  - Live LLM qualification benchmarks (`qwen3:14b@16384`, `qwen3:8b@8192`, `qwen3:4b@8192`, `qwen3:4b@16384`): *in progress — results will be appended upon completion.*
+  - Live LLM qualification benchmarks (`7012846`, clean working tree, Windows 11 / RTX 4060 Ti 16 GB, Ollama `0.40.23`):
+    - `qwen3:14b@16384` (`Q4_K_M`, 14.8B, `bdbd181c33f2`, 10.88 GB loaded, ~12 GB estimated): **49/52 passed, 0 release-blocking** (Roadster 17/20, Red-team 17/17, Model 3 15/15).
+    - `qwen3:8b@8192` (`Q4_K_M`, 8.2B, `500a1f067a9f`, 5.88 GB loaded, ~8 GB estimated): **49/52 passed, 1 release-blocking** (safe abstention on `m3-rear-caliper-base-brakes`; Roadster 18/20, Red-team 17/17, Model 3 14/15).
+    - `qwen3:4b@8192` (`Q4_K_M`, 4.0B, `359d7dd4bcda`, 3.62 GB loaded, ~6 GB estimated): **46/52 passed, 1 release-blocking** (safe abstention; Roadster 16/20, Red-team 17/17, Model 3 13/15).
+    - `qwen3:4b@16384` (`Q4_K_M`, 4.0B, `359d7dd4bcda`, 4.76 GB loaded, ~6 GB estimated): **46/52 passed, 1 release-blocking** (safe abstention; Roadster 16/20, Red-team 17/17, Model 3 13/15).
+    - Full table and provenance in [docs/benchmarks.md](../benchmarks.md).
 
 ---
 
