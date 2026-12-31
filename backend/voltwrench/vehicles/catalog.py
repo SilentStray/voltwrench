@@ -112,12 +112,75 @@ def applicability(doc: dict, vehicle: dict | None) -> tuple[str, str]:
         known = " ".join(str(attr_value(vehicle, a) or "") for a in _CONFIG_ATTRS).lower()
         if not any(lab.lower() in known for lab in labels):
             for lab in labels:
-                for group in (load_catalog().get("config_groups") or {}).values():
-                    if lab in group:
-                        sibling = next((g for g in group if g != lab and re.search(rf"\b{re.escape(g.lower())}\b", known)), None)
-                        if sibling:
-                            return "not_applicable", f"Procedure is for {lab}; vehicle profile says {sibling}."
+                for options in (load_catalog().get("config_groups") or {}).values():
+                    mine = next((o for o in options if lab.lower() in (x.lower() for x in o)), None)
+                    if mine is None:
+                        continue
+                    if any(re.search(rf"\b{re.escape(x.lower())}\b", known) for x in mine):
+                        return verdict, why  # a synonym of this option is in the profile
+                    other = next((x for o in options if o is not mine for x in o
+                                  if re.search(rf"\b{re.escape(x.lower())}\b", known)), None)
+                    if other and all(any(lab2.lower() in (x.lower() for x in o) for o in options) for lab2 in labels):
+                        return "not_applicable", f"Procedure is for {', '.join(labels)}; vehicle profile says {other}."
             notes.append(f"specific to configuration: {', '.join(labels)} — confirm your vehicle has it")
     if notes:
         return "uncertain", why + " " + "; ".join(notes).capitalize() + "."
     return verdict, why
+
+
+
+def _group_options(labels: list[str]) -> tuple[dict[str, set[int]], set[str]]:
+    """Map configuration labels to {group: option indexes}; return labels that belong to no group separately."""
+    groups = load_catalog().get("config_groups") or {}
+    out: dict[str, set[int]] = {}
+    ungrouped: set[str] = set()
+    for lab in labels or []:
+        hit = False
+        for gname, options in groups.items():
+            for i, opt in enumerate(options):
+                if lab.lower() in (x.lower() for x in opt):
+                    out.setdefault(gname, set()).add(i)
+                    hit = True
+        if not hit:
+            ungrouped.add(lab.lower())
+    return out, ungrouped
+
+
+def scopes_overlap(a: dict, b: dict) -> bool | None:
+    """Can one vehicle be covered by both documents? (VW-004)
+
+    True  - the scopes certainly intersect (unrestricted attributes intersect everything)
+    False - they certainly do not (disjoint models, generations, drive sides, regions or exclusive config options)
+    None  - unknown (e.g. different configuration labels that belong to no known exclusive group)
+    Superseded revisions never take part (callers pass active documents only).
+    """
+    def norm(v):
+        if isinstance(v, str):
+            import json as _j
+            try:
+                v = _j.loads(v)
+            except ValueError:
+                v = [x.strip() for x in v.split(",") if x.strip()]
+        return [x for x in (v or [])]
+    if a.get("status") == "superseded" or b.get("status") == "superseded":
+        return False
+    for f in ("models", "generations"):
+        va, vb = set(norm(a.get(f))), set(norm(b.get(f)))
+        if va and vb and not (va & vb):
+            return False
+    if a.get("drive_side") and b.get("drive_side") and a["drive_side"] != b["drive_side"]:
+        return False
+    ra, rb = set(norm(a.get("region"))), set(norm(b.get("region")))
+    if ra and rb and not (ra & rb):
+        return False
+    ga, ua = _group_options(norm(a.get("config_labels")))
+    gb, ub = _group_options(norm(b.get("config_labels")))
+    for g in set(ga) & set(gb):
+        if not (ga[g] & gb[g]):
+            return False
+    if ua and ub and ua != ub:
+        return None
+    pa, pb = a.get("production_range"), b.get("production_range")
+    if pa and pb and pa != pb:
+        return None  # production ranges are not yet structured; treat differing ranges as unknown
+    return True

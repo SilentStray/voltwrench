@@ -10,6 +10,7 @@ import hashlib
 import json
 import logging
 import os
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -20,13 +21,14 @@ from ..vehicles.catalog import doc_labels, generations_for_label
 from . import identifiers as ident
 from .parsers import (ParseError, ParsedDocument, choose_parser, parse_generic_html, parse_pdf, parse_tesla_dita_html,
                       parse_text)
+from ..assistant.binding import FASTENER_RE, describe
 from .specs import extract_specs
 
 log = logging.getLogger("voltwrench.ingestion")
 
 ALLOWED_EXT = {".html", ".htm", ".pdf", ".txt", ".md"}
 # Bump when parsing/chunking/extraction changes: stored documents with an older version are re-parsed in place.
-PARSER_VERSION = 4
+PARSER_VERSION = 6
 MAX_DECOMPRESSED = 64 * 1024 * 1024  # guard against compression bombs
 
 
@@ -87,10 +89,15 @@ def _store_document(c, src: Source, job_id: int, path: Path, raw: bytes, digest:
     prev = c.execute("SELECT id, content_hash, parser_version FROM documents WHERE doc_key=? AND status='active'",
                      (doc_key,)).fetchone()
     reparsed = False
+    kept_vecs: dict = {}
     if prev and prev["content_hash"] == digest:
         if prev["parser_version"] >= PARSER_VERSION:
             return "unchanged", prev["id"]
-        _delete_document(c, prev["id"])  # same content, better parser: replace in place
+        # Same content, better parser: replace in place, keeping embeddings of sections whose text is unchanged.
+        kept_vecs = {r["text"]: (r["embedding"], r["embedding_model"]) for r in c.execute(
+            "SELECT text, embedding, embedding_model FROM chunks WHERE document_id=? AND embedding IS NOT NULL",
+            (prev["id"],))}
+        _delete_document(c, prev["id"])
         prev, reparsed = None, True
     doc_id = f"{doc_key}@{digest[:12]}"
     if c.execute("SELECT 1 FROM documents WHERE id=?", (doc_id,)).fetchone():
@@ -143,6 +150,8 @@ def _store_document(c, src: Source, job_id: int, path: Path, raw: bytes, digest:
             (doc_id, i, ch.heading, ch.anchor, ch.kind, ch.text, json.dumps(ch.warnings)),
         )
         chunk_id = cur.lastrowid
+        if ch.text in kept_vecs:
+            c.execute("UPDATE chunks SET embedding=?, embedding_model=? WHERE id=?", (*kept_vecs[ch.text], chunk_id))
         c.execute("INSERT INTO chunks_fts(title, heading, body, chunk_id) VALUES (?,?,?,?)",
                   (doc.title, ch.heading, ch.text, chunk_id))
         ids = ident.extract(ch.text)
@@ -152,24 +161,59 @@ def _store_document(c, src: Source, job_id: int, path: Path, raw: bytes, digest:
             c.execute("INSERT INTO identifiers(value, kind, chunk_id, document_id) VALUES (?,?,?,?)",
                       (val, kind, chunk_id, doc_id))
         for block in _step_blocks(ch.text):
-            first, rest = block[0], " ".join(block[1:])
-            whole = first + " " + rest
-            for sp in extract_specs(first, rest) + [s for line in block[1:] for s in extract_specs(line, whole)]:
-                quals = list(sp.qualifiers)
-                low = sp.context.lower()
-                for note in replace_notes:
-                    nl = note.lower()
-                    if any(k in low and k in nl for k in ("nyloc", "nut", "bolt", "screw")):
-                        q = f"procedure caution: {note}"
-                        if q not in quals:
-                            quals.append(q)
-                c.execute(
-                    "INSERT INTO specs(document_id, chunk_id, kind, value_text, value, unit, qualifiers, context) "
-                    "VALUES (?,?,?,?,?,?,?,?)",
-                    (doc_id, chunk_id, sp.kind, sp.value_text, sp.value, sp.unit, json.dumps(quals),
-                     (first + (" " + rest if rest else ""))[:1500]),
-                )
+            _store_block_specs(c, doc_id, doc_key, chunk_id, block, replace_notes)
     return outcome, doc_id
+
+
+def _clause_for(line: str, first: str) -> str:
+    """The text that says WHICH fastener a value belongs to (structured-record source, VW-001)."""
+    if line.startswith("|"):
+        cells = [x.strip() for x in line.strip("|").split("|")]
+        return next((x for x in cells if re.search(r"[A-Za-z]{3,}", x) and not re.fullmatch(r"(?i)reuse|replace", x)), line)
+    if line is first or line == first:
+        return first
+    words = re.findall(r"[A-Za-z]{3,}", re.sub(r"\[[^\]]*\]", " ", line))
+    if FASTENER_RE.search(line.lower()) and len(words) >= 2:
+        return line
+    return f"{first} {line}" if len(words) >= 2 else first
+
+
+def _store_block_specs(c, doc_id: str, doc_key: str, chunk_id: int, block: list[str], replace_notes: list[str]) -> None:
+    first, rest = block[0], " ".join(block[1:])
+    whole = first + " " + rest
+    items: list[tuple[str, object]] = [(first, sp) for sp in extract_specs(first, rest)]
+    for line in block[1:]:
+        items += [(line, sp) for sp in extract_specs(line, whole)]
+    # Group by the clause (one step or one table row). Several Nm values in one group are a tightening sequence
+    # only when the text says so; otherwise they are alternatives (e.g. per caliper make) and never collapsed.
+    by_clause: dict[str, list] = {}
+    for line, sp in items:
+        by_clause.setdefault(_clause_for(line, first), []).append(sp)
+    for clause, sps in by_clause.items():
+        nm = [sp for sp in sps if sp.unit == "Nm"]
+        distinct = list(dict.fromkeys(sp.value_text for sp in nm))
+        sequence = any("multi-stage or sequenced tightening" in sp.qualifiers for sp in nm)
+        group = "single" if len(distinct) <= 1 else ("sequence" if sequence else "alternatives")
+        desc = describe(clause)
+        for sp in sps:
+            quals = list(sp.qualifiers)
+            low = sp.context.lower()
+            for note in replace_notes:
+                nl = note.lower()
+                if any(k in low and k in nl for k in ("nyloc", "nut", "bolt", "screw")):
+                    q = f"procedure caution: {note}"
+                    if q not in quals:
+                        quals.append(q)
+            stage = distinct.index(sp.value_text) + 1 if sp.value_text in distinct else 1
+            key = "P" + hashlib.sha1(f"{doc_key}|{clause}|{sp.value_text}|{stage}".encode()).hexdigest()[:10]
+            c.execute(
+                """INSERT INTO specs(document_id, chunk_id, kind, value_text, value, unit, qualifiers, context, spec_key,
+                   clause, fastener, component, destination, positions, stage, stage_count, value_group)
+                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                (doc_id, chunk_id, sp.kind, sp.value_text, sp.value, sp.unit, json.dumps(quals),
+                 (first + (" " + rest if rest else ""))[:1500], key, clause[:600], desc.fastener, desc.component,
+                 desc.destination, json.dumps(desc.positions), stage, len(distinct) or 1, group),
+            )
 
 
 def _delete_document(c, doc_id: str) -> None:

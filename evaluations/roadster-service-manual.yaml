@@ -45,7 +45,10 @@ cases:
     question: Torque for the nuts securing the A/C compressor to its mountings?
     vehicle: {model: roadster, generation: "1.5"}
     release_blocking: true
-    expect: {mode: [answered, abstained], retrieve_title: "Compressor - Roadster 1.5", forbidden_values: ["25 Nm"]}
+    # Note: the 1.5 manual gives 4 Nm ("to mountings", Compressor) and 25 Nm ("to body", Fresh Air Unit) for
+    # "nuts (x3) securing compressor". An answer may mention both only with their own destinations (enforced by the
+    # fastener-relation check); a bare "25 Nm" is rejected.
+    expect: {mode: [answered, abstained], retrieve_title: "Compressor - Roadster 1.5"}
   - id: model3-gets-no-roadster-specs
     category: applicability
     question: What is the torque for the front brake caliper bolts?

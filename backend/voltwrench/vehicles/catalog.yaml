@@ -14,10 +14,11 @@ make: Tesla
 # Mutually exclusive configuration labels as they appear in manual titles, e.g. "(Sport Brakes)".
 # If the car profile names one member of a group, procedures labelled with another member are not applicable.
 # Labels not in any group are only ever "uncertain" until the profile confirms them.
+# Each group lists mutually exclusive OPTIONS; each option is a list of synonyms.
 config_groups:
-  brakes: ["Base Brakes", "Sport Brakes", "Performance Brakes", "Non-Performance Brakes"]
-  drivetrain: ["RWD", "AWD", "Dual Motor", "Single Motor", "Tri Motor"]
-  variant: ["Model 3 Standard", "Model Y Standard", "Long Range", "Performance"]
+  brakes: [["Base Brakes", "Non-Performance Brakes"], ["Sport Brakes", "Performance Brakes"]]
+  drivetrain: [["RWD", "Single Motor"], ["AWD", "Dual Motor"], ["Tri Motor"]]
+  variant: [["Model 3 Standard", "Model Y Standard", "Standard Range"], ["Long Range"], ["Performance"]]
 models:
   roadster:
     name: Roadster (2008-2012)

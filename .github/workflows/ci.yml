@@ -5,18 +5,16 @@ jobs:
   content-guard:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: Refuse proprietary/data files
+      - uses: actions/checkout@v5
+      - name: Refuse proprietary/data/binary files (VW-006)
         run: |
-          bad=$(git ls-files | grep -E '(^data/|\.sqlite3$|\.gguf$|\.html\.gz$|^evaluations/results/)' || true)
-          bad2=$(git ls-files | grep -E '/GUID-[0-9A-F-]+\.html$' | grep -v '^backend/tests/fixtures/' || true)
-          if [ -n "$bad$bad2" ]; then echo "Forbidden files:"; echo "$bad $bad2"; exit 1; fi
+          python3 scripts/check_release.py --repo
   backend:
     runs-on: ${{ matrix.os }}
     strategy: {matrix: {os: [ubuntu-latest, windows-latest]}}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with: {python-version: "3.12"}
       - run: pip install -e "backend[dev]"
       - run: pytest -q
@@ -24,8 +22,8 @@ jobs:
   frontend:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with: {node-version: "22"}
       - run: npm ci && npm run build
         working-directory: frontend

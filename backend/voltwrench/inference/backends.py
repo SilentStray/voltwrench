@@ -33,6 +33,9 @@ class ChatResult:
 class OllamaBackend:
     name = "ollama"
 
+    def count_tokens(self, text: str) -> int | None:
+        return None  # Ollama has no public tokenize endpoint: the caller uses a calibrated conservative estimate
+
     def __init__(self, base_url: str, timeout: float):
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
@@ -82,6 +85,17 @@ class OllamaBackend:
 
 class OpenAICompatibleBackend:
     name = "openai_compatible"
+
+    def count_tokens(self, text: str) -> int | None:
+        """llama.cpp server exposes /tokenize; other servers may not (then the caller estimates)."""
+        try:
+            with self._client(30) as c:
+                r = c.post(self.base_url[:-3] + "/tokenize", json={"content": text})
+                if r.status_code == 200:
+                    return len(r.json().get("tokens", []))
+        except (httpx.HTTPError, OutboundBlocked, ValueError):
+            return None
+        return None
 
     def __init__(self, base_url: str, timeout: float):
         self.base_url = base_url.rstrip("/")
@@ -143,7 +157,7 @@ def resolve_model() -> str:
     s = get_settings()
     if s.llm_model:
         return s.llm_model
-    from ..db import get_conn
+    from ..db import get_conn  # noqa: F401  (settings table)
     r = get_conn().execute("SELECT value FROM settings WHERE key='llm_model'").fetchone()
     if r:
         return json.loads(r["value"])

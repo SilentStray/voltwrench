@@ -197,6 +197,13 @@ def init_db(conn: sqlite3.Connection) -> None:
             conn.execute("ALTER TABLE documents ADD COLUMN config_labels TEXT NOT NULL DEFAULT '[]'")
         if "parser_version" not in cols:  # migration: re-parse when parsing logic changes
             conn.execute("ALTER TABLE documents ADD COLUMN parser_version INTEGER NOT NULL DEFAULT 1")
+        spec_cols = {r[1] for r in conn.execute("PRAGMA table_info(specs)")}
+        for col, ddl in [("spec_key", "TEXT"), ("clause", "TEXT"), ("fastener", "TEXT"), ("component", "TEXT"),
+                         ("destination", "TEXT"), ("positions", "TEXT NOT NULL DEFAULT '[]'"),
+                         ("stage", "INTEGER NOT NULL DEFAULT 1"), ("stage_count", "INTEGER NOT NULL DEFAULT 1"),
+                         ("value_group", "TEXT NOT NULL DEFAULT 'single'")]:
+            if col not in spec_cols:  # migration: structured specification records (VW-001)
+                conn.execute(f"ALTER TABLE specs ADD COLUMN {col} {ddl}")
         conn.execute("UPDATE import_jobs SET status='interrupted' WHERE status='running'")
         from .sources.downloader import SCHEMA as DL_SCHEMA
         conn.executescript(DL_SCHEMA)

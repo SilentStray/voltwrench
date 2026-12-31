@@ -525,7 +525,15 @@ def model_select(body: dict = Body(...)):
     name = str(body.get("name", ""))
     with tx() as c:
         c.execute("INSERT OR REPLACE INTO settings(key, value) VALUES ('llm_model', ?)", (json.dumps(name),))
-    return {"selected": name}
+    ctx = body.get("num_ctx")
+    if ctx is None:  # use the measured setting for this model on this hardware tier, if listed
+        tier = ai.hardware().get("tier") or {}
+        for t in ai.recommendations()["tiers"]:
+            if t["id"] == tier.get("id"):
+                ctx = next((m.get("num_ctx") for m in t["models"] if m["ollama"] == name), None)
+    if ctx:
+        appsettings.put("llm_num_ctx", int(ctx))
+    return {"selected": name, "num_ctx": appsettings.effective_num_ctx()}
 
 
 # ---------------------------------------------------------------- setup, background AI, downloads

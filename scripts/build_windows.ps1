@@ -16,9 +16,11 @@ if (-not (Test-Path .venv)) { uv venv --python 3.12 .venv }
 uv pip install --python .venv\Scripts\python.exe -e ".[desktop,build]"
 Pop-Location
 
-Write-Host "== Guard: no manufacturer content in the bundle inputs"
+Write-Host "== Guard: repository and bundle input hygiene (VW-006)"
+& backend\.venv\Scripts\python.exe scripts\check_release.py --repo
+if ($LASTEXITCODE -ne 0) { throw "Repository hygiene check failed." }
 $bad = Get-ChildItem -Recurse -File frontend\dist, sources, models -ErrorAction SilentlyContinue |
-  Where-Object { $_.Name -match '^GUID-' -or $_.Extension -in '.gz', '.sqlite3', '.gguf' }
+  Where-Object { $_.Name -match '^GUID-' -or $_.Extension -in '.gz', '.sqlite3', '.sqlite', '.db', '.gguf', '.safetensors' }
 if ($bad) { throw "Refusing to build: proprietary or data files found in bundle inputs:`n$($bad.FullName -join "`n")" }
 
 Write-Host "== PyInstaller"
@@ -28,5 +30,10 @@ $version = (& backend\.venv\Scripts\python.exe -c "import sys; sys.path.insert(0
 $zip = "dist\VoltWrench-$version-windows-x64.zip"
 if (Test-Path $zip) { Remove-Item $zip }
 Compress-Archive -Path "dist\VoltWrench" -DestinationPath $zip
+
+Write-Host "== Guard: scan built artifact and generate SHA-256 (VW-006)"
+& backend\.venv\Scripts\python.exe scripts\check_release.py --artifact $zip --sha256 $zip
+if ($LASTEXITCODE -ne 0) { throw "Artifact hygiene check failed." }
 Write-Host "Built: dist\VoltWrench\VoltWrench.exe"
 Write-Host "Zip:   $zip"
+Write-Host "Hash:  $zip.sha256"

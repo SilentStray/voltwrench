@@ -190,7 +190,12 @@ def title_qualifiers(title: str, known_labels: list[str]) -> tuple[list[str], li
     """
     regions, configs = [], []
     for grp in re.findall(r"\(([^()]{1,60})\)", title):
-        for part in re.split(r"\s*(?:/|,|\band\b)\s*", grp) if not _ACTION_WORDS.search(grp) else []:
+        parts = re.split(r"\s*(?:/|,|\band\b)\s*", grp) if not _ACTION_WORDS.search(grp) else []
+        # "Base/Sport Brakes" -> "Base Brakes", "Sport Brakes": share the trailing noun of the last part.
+        if len(parts) > 1 and len(parts[-1].split()) > 1:
+            tail = " ".join(parts[-1].split()[1:])
+            parts = [p if len(p.split()) > 1 else f"{p} {tail}" for p in parts[:-1]] + [parts[-1]]
+        for part in parts:
             part = part.strip()
             if not part or part.upper() in ("LHD", "RHD") or part in known_labels or re.fullmatch(r"\d+(\.\d+|\.x)?", part):
                 continue

@@ -123,26 +123,31 @@ def _ans(statements, insufficient=False):
 
 
 def test_assistant_grounded_answer(monkeypatch, fixture_kb, roadster25):
+    import re
     from voltwrench.assistant.pipeline import ask
-    _install(monkeypatch, [lambda msgs: _ans([{"text": "The caliper nyloc nuts are tightened to 41.5 Nm.",
-                                                "type": "documented_spec", "citations": [_sid_with(msgs, "41.5 Nm")]}])])
+    def _reply(msgs):
+        m = re.search(r"- (P[0-9a-f]{10}) - (S\d+) - [^\n]*\b41\.5 Nm", msgs[-1]["content"])
+        return _ans([{"text": "The nyloc nuts securing the fixture caliper to the upright have a documented torque.",
+                      "type": "documented_fact", "citations": [m.group(2)], "spec_keys": [m.group(1)]}])
+    _install(monkeypatch, [_reply])
     r = ask("fixture caliper front nyloc nuts torque", roadster25["id"])
     assert r["mode"] == "answered", r
-    assert r["answer"]["statements"][0]["text"].endswith("41.5 Nm.")
+    assert r["answer"]["statements"][0]["specs"][0]["value"] == "41.5 Nm"
     assert r["validation"]["passed"]
     assert any(w["text"].startswith("Do not let the fixture caliper hang") for w in r["warnings"])  # verbatim warnings
 
 
 def test_assistant_retries_then_removes_fabrications(monkeypatch, fixture_kb, roadster25):
     from voltwrench.assistant.pipeline import ask
-    bad = _ans([{"text": "Tighten to 55 Nm.", "type": "documented_spec", "citations": ["S1"]},
+    bad = _ans([{"text": "Tighten to 55 Nm.", "type": "documented_fact", "citations": ["S1"]},
                 {"text": "See bulletin.", "type": "documented_fact", "citations": ["S42"]}])
     fb = _install(monkeypatch, [bad, bad])
     r = ask("fixture caliper front nyloc nuts torque", roadster25["id"])
     assert len(fb.calls) == 2  # one corrective retry
     final = json.dumps(r["answer"])
     assert "55 Nm" not in final and "S42" not in final
-    assert r["mode"] == "abstained"
+    assert r["answer"]["statements"] == []
+    assert r["mode"] == "answered" and r["resolution"]["status"] == "verified"
 
 
 def test_assistant_withholds_injected_source_from_model(monkeypatch, fixture_kb):
@@ -361,3 +366,13 @@ def test_hv_procedure_in_results_is_withheld_from_model(monkeypatch, fixture_kb,
         assert fb.calls == []
     else:
         assert hv and "Fixture high voltage warning" not in json.dumps(fb.calls)
+
+
+
+def test_context_budget_falls_back_when_no_source_fits(monkeypatch, fixture_kb, roadster25):
+    from voltwrench.assistant.pipeline import ask
+    from voltwrench.config import get_settings
+    get_settings().llm_num_ctx = 2400  # too small for request + output/retry reserves
+    fb = _install(monkeypatch, [_ans([], insufficient=True)])
+    r = ask("fixture caliper front nyloc nuts torque", roadster25["id"])
+    assert r["mode"] == "retrieval_only" and fb.calls == []
