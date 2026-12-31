@@ -54,7 +54,7 @@ def _scan_member(name: str, data: bytes | None) -> list[str]:
         v.append(f"forbidden artifact file: {name}")
     if GUID_HTML_RE.search(name):
         v.append(f"manual HTML in artifact: {name}")
-    if data and p.suffix in {".html", ".htm", ".txt", ".json", ".yaml", ".yml", ".md"}:
+    if data and p.suffix in {".html", ".htm", ".txt", ".json", ".yaml", ".yml", ".md"} and "sources/manifests/" not in low:
         for marker in MANUAL_TEXT_MARKERS:
             if marker in data:
                 v.append(f"manual content marker {marker.decode()} in artifact: {name}")

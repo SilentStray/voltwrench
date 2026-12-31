@@ -1,6 +1,6 @@
 # Documentation Acquisition Authorization (VW-008)
 
-> **Status: Open owner decision.** Authorization for automated download and local processing of manufacturer service manuals is **not established**.
+> **Status: Owner decision recorded (2026-12-31, Issue #9).** VoltWrench keeps **all acquisition options** available to the user (manual local file import, the user-initiated rate-limited/robots-compliant downloader with explicit legal notice, and support for authorized publisher sources). Authorization for automated download and local processing of manufacturer service manuals remains **not established** by this project; each user is responsible for verifying their own legal rights before fetching any source.
 
 ## Findings
 1. **Terms of Use restriction:** Tesla's published terms include a restriction against automated scraping or harvesting of "Tesla Technology" (which applies "to the extent allowed by applicable law").
