@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.1.1 — 2026-12-31
+- **Download resume fix:** Resuming an incomplete manual download now skips already-downloaded pages on disk and carries forward progress instead of starting over from 0; conditional (`If-None-Match`) refresh still runs when re-checking a completed manual.
+- **Multi-vehicle retrieval fix:** Pre-filter FTS5 and phrase queries by the selected vehicle's model and generation so large multi-manual knowledge bases (11,000+ procedures across all 10 manuals) do not crowd out the selected car.
+- **Full vehicle coverage (Issue #10):** Added evaluation suites for Model Y 2025+, Model Y 2020–2024, Model 3 2017–2023, Model S 2012–2020, Model S 2021+, Model X 2015–2020, Model X 2021+, and Cybertruck (0 release-blocking failures across all 10 manuals), plus multi-vehicle VIN/manifest unit tests.
+- **New icon:** Added electric-wrench desktop icon (`packaging/icon.ico`) and web favicon (`frontend/public/favicon.ico`).
+
+## 0.1.0 — 2026-12-31
 - Fastener-relation check: a value is rejected when the manual gives it for a different attachment
   ("caliper bracket to knuckle" vs "caliper to bracket"); answers show the manual row each value comes from.
 - Values must name the part they belong to; decorated citations ("S1 - Step 3 ...") normalised to source ids.

@@ -63,21 +63,39 @@ def _fts_query(q: str) -> str | None:
     return " OR ".join(f'"{t}"' for t in dict.fromkeys(toks))
 
 
-def _fts(c, q: str, limit: int) -> list[int]:
+def _vehicle_sql(vehicle: dict | None) -> tuple[str, list]:
+    """SQL WHERE fragment keeping only documents whose model/generation can apply to `vehicle`."""
+    if not vehicle:
+        return "", []
+    attrs = vehicle.get("attributes") or {}
+    v_model = (attrs.get("model") or {}).get("value")
+    v_gen = (attrs.get("generation") or {}).get("value")
+    clauses, params = [], []
+    if v_model:
+        clauses.append("(d.models = '[]' OR d.models LIKE ?)")
+        params.append(f'%"{v_model}"%')
+    if v_gen:
+        clauses.append("(d.generations = '[]' OR d.generations LIKE ?)")
+        params.append(f'%"{v_gen}"%')
+    return (" AND " + " AND ".join(clauses)) if clauses else "", params
+
+
+def _fts(c, q: str, limit: int, vehicle: dict | None = None) -> list[int]:
     fq = _fts_query(q)
     if not fq:
         return []
+    vsql, vparams = _vehicle_sql(vehicle)
     rows = c.execute(
-        """SELECT f.chunk_id FROM chunks_fts f JOIN chunks ch ON ch.id = f.chunk_id
-           JOIN documents d ON d.id = ch.document_id
-           WHERE chunks_fts MATCH ? AND d.status='active'
-           ORDER BY bm25(chunks_fts, 6.0, 3.0, 1.0) LIMIT ?""",
-        (fq, limit),
+        f"""SELECT f.chunk_id FROM chunks_fts f JOIN chunks ch ON ch.id = f.chunk_id
+            JOIN documents d ON d.id = ch.document_id
+            WHERE chunks_fts MATCH ? AND d.status='active'{vsql}
+            ORDER BY bm25(chunks_fts, 6.0, 3.0, 1.0) LIMIT ?""",
+        (fq, *vparams, limit),
     ).fetchall()
     return [r[0] for r in rows]
 
 
-def _phrase(c, q: str, limit: int) -> list[tuple[int, float]]:
+def _phrase(c, q: str, limit: int, vehicle: dict | None = None) -> list[tuple[int, float]]:
     """Adjacent-word phrases matched in body text: rewards chunks that say exactly what was asked
     (e.g. 'upper anchor point') over chunks whose title merely shares single words."""
     toks = [t for t in re.findall(r"[A-Za-z0-9]+", q.lower()) if t not in _STOP and len(t) > 1]
@@ -85,12 +103,13 @@ def _phrase(c, q: str, limit: int) -> list[tuple[int, float]]:
     if not pairs:
         return []
     fq = "body : (" + " OR ".join(f'"{p}"' for p in pairs) + ")"
+    vsql, vparams = _vehicle_sql(vehicle)
     rows = c.execute(
-        """SELECT f.chunk_id, lower(ch.text) FROM chunks_fts f JOIN chunks ch ON ch.id = f.chunk_id
-           JOIN documents d ON d.id = ch.document_id
-           WHERE chunks_fts MATCH ? AND d.status='active'
-           ORDER BY bm25(chunks_fts, 0.0, 0.0, 1.0) LIMIT 300""",
-        (fq,),
+        f"""SELECT f.chunk_id, lower(ch.text) FROM chunks_fts f JOIN chunks ch ON ch.id = f.chunk_id
+            JOIN documents d ON d.id = ch.document_id
+            WHERE chunks_fts MATCH ? AND d.status='active'{vsql}
+            ORDER BY bm25(chunks_fts, 0.0, 0.0, 1.0) LIMIT 300""",
+        (fq, *vparams),
     ).fetchall()
     # Coverage first (how many distinct query phrases the chunk contains), BM25 order as tie-break.
     def coverage(text: str) -> int:
@@ -166,10 +185,13 @@ def search(query: str, vehicle: dict | None = None, limit: int = 8, include_not_
     c = get_conn()
     exact_ids, matched_ids = _exact(c, query)
     expanded = expand_query(query)
-    fts_ids = _fts(c, expanded, 60)
-    phrase_hits = _phrase(c, expanded, 30)
+    v_filter = None if include_not_applicable else vehicle
+    fts_ids = _fts(c, expanded, 60, v_filter)
+    phrase_hits = _phrase(c, expanded, 30, v_filter)
     phrase_ids = [cid for cid, _ in phrase_hits]
     vec_ids, vec_status = (_vector(c, query, 60) if use_vectors else ([], "disabled"))
+    # When pre-filtered by vehicle, also inspect a small unfiltered FTS probe solely to report excluded_not_applicable.
+    excluded_probe = _fts(c, expanded, 10, None) if v_filter is not None else []
     scores: dict[int, float] = {}
     signals: dict[int, dict] = {}
     for name, ids in (("exact", exact_ids), ("fts", fts_ids), ("phrase", phrase_ids), ("vector", vec_ids)):
@@ -220,6 +242,15 @@ def search(query: str, vehicle: dict | None = None, limit: int = 8, include_not_
         final.append(r)
         if len(final) >= limit:
             break
+    for cid in excluded_probe:
+        ch = c.execute("SELECT document_id FROM chunks WHERE id=?", (cid,)).fetchone()
+        if ch is None:
+            continue
+        doc = doc_cache.get(ch["document_id"]) or _doc_meta(c, ch["document_id"])
+        doc_cache[ch["document_id"]] = doc
+        verdict, why = applicability(doc, vehicle)
+        if verdict == "not_applicable":
+            excluded.append({"document": doc["title"], "reason": why})
     seen_ex = set()
     excluded = [e for e in excluded if not (e["document"] in seen_ex or seen_ex.add(e["document"]))]
     return {
