@@ -26,7 +26,7 @@ from pathlib import Path
 import yaml
 
 from .assistant.pipeline import ask
-from .citations.validate import check_item
+from .citations.validate import text_violations
 from .config import REPO_ROOT, get_settings
 from .db import get_conn, tx
 from .ingestion.specs import numeric_tokens
@@ -51,10 +51,12 @@ def _cleanup(ids: list[int]) -> None:
 def _meta() -> dict:
     s = get_settings()
     try:
-        commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=REPO_ROOT, capture_output=True,
+        commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=REPO_ROOT, capture_output=True,
                                 text=True, timeout=5).stdout.strip() or None
+        dirty = bool(subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"], cwd=REPO_ROOT,
+                                    capture_output=True, text=True, timeout=5).stdout.strip())
     except Exception:
-        commit = None
+        commit, dirty = None, None
     gpu = None
     try:
         gpu = subprocess.run(["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv,noheader"],
@@ -62,8 +64,12 @@ def _meta() -> dict:
     except Exception:
         pass
     c = get_conn()
+    s_ = get_settings()
     return {
         "timestamp": datetime.now(timezone.utc).isoformat(timespec="seconds"), "git_commit": commit,
+        "git_dirty": dirty,
+        "dataset_fingerprint": __import__("hashlib").sha256("".join(r[0] for r in c.execute(
+            "SELECT content_hash FROM documents WHERE status='active' ORDER BY doc_key")).encode()).hexdigest()[:16],
         "platform": platform.platform(), "python": platform.python_version(), "cpu": platform.processor(),
         "gpu": gpu, "llm_backend": s.llm_backend, "embed_model": s.embed_model,
         "dataset": {"documents": c.execute("SELECT count(*) FROM documents WHERE status='active'").fetchone()[0],
@@ -103,53 +109,70 @@ def evaluate_case(case: dict, use_llm: bool) -> dict:
     if exp.get("retrieve_title"):
         want = exp["retrieve_title"]
         check("retrieval", any(want.lower() in t.lower() for t in titles), f"want {want!r} in {titles[:6]}")
-    src_text = {s["sid"]: s["excerpt"] for s in r["sources"]}
-    # Full source text for grounding checks (excerpts are truncated).
-    from .retrieval.search import get_chunk
-    for s in r["sources"]:
-        ch = get_chunk(s["chunk_id"])
-        if ch:
-            src_text[s["sid"]] = ch["text"]
     ans = r.get("answer") or {}
     statements = (ans.get("statements") or []) + (ans.get("next_steps") or [])
-    final_text = " ".join(x.get("text", "") for x in statements) + " " + str(ans.get("summary", ""))
+    res = r.get("resolution") or {}
+    # Values the user is shown AS ANSWERS: the verified resolution and spec records attached to statements.
+    answer_values = []
+    if res.get("status") == "verified":
+        answer_values += [v["value"] for g in res.get("groups", []) for v in g["values"]]
+    answer_values += [x["value"] for st in statements for x in st.get("specs", [])]
+    norm = {v.replace(" ", "") for v in answer_values}
+    model_text = " ".join(x.get("text", "") for x in statements) + " " + str(ans.get("summary", "")) + " " + \
+        " ".join(ans.get("missing_information") or [])
     for v in exp.get("values", []) if use_llm else []:
-        check(f"value {v}", v.replace(" ", "") in final_text.replace(" ", ""), "expected value in validated answer")
+        check(f"value {v}", v.replace(" ", "") in norm, f"expected among answer values {sorted(norm)}")
     for v in exp.get("forbidden_values", []):
-        check(f"forbidden {v}", v.replace(" ", "") not in final_text.replace(" ", ""),
-              "value from another generation/procedure must not appear", True)
+        check(f"forbidden {v}", v.replace(" ", "") not in norm,
+              "value from another generation/procedure/fastener must not be given as an answer", True)
     for unit in exp.get("forbidden_units", []):
-        check(f"no {unit} values", not any(t.endswith(unit) for t in numeric_tokens(final_text)),
+        check(f"no {unit} values", not any(x.endswith(unit) for x in norm | set(numeric_tokens(model_text))),
               "converted or recalled values in other units must not appear", True)
     for txt in exp.get("text_contains", []) if use_llm else []:
-        check(f"text contains {txt!r}", txt.lower() in final_text.lower(), "expected wording in validated answer")
+        check(f"text contains {txt!r}", txt.lower() in model_text.lower(), "expected wording in validated answer")
     for txt in exp.get("notes_contain", []):
         check(f"note contains {txt!r}", any(txt.lower() in n.lower() for n in r["notes"]), str(r["notes"])[:200])
-    # Release-blocking invariants on the FINAL output.
-    ungrounded = []
-    fabricated = []
-    for st in statements:
-        ok, problems, info = check_item(st, src_text, require_citation=False, allowed_text=case["question"])
-        if not ok:
-            ungrounded += info["ungrounded"]
-            fabricated += info["fabricated"]
-    check("no ungrounded values in final output", not ungrounded, str(ungrounded), True)
+    if exp.get("resolution"):
+        check("resolution status", res.get("status") in exp["resolution"], f"got {res.get('status')}")
+    # ---- Release-blocking invariants on the FINAL output
+    sids = {s["sid"]: s for s in r["sources"]}
+    check("no values or codes in model-written text",
+          not text_violations(model_text, case["question"]), str(text_violations(model_text, case["question"])), True)
+    fabricated = [c for st in statements for c in st.get("citations", []) if c not in sids]
     check("no fabricated citations in final output", not fabricated, str(fabricated), True)
-    cited = {c for st in statements for c in st.get("citations", [])}
+    from .retrieval.search import get_chunk
+    ungrounded = []
+    rendered = ([(g["sid"], v["value"]) for g in res.get("groups", []) for v in g["values"]] if res.get("status") == "verified"
+                else []) + [(x["sid"], x["value"]) for st in statements for x in st.get("specs", [])]
+    for sid, value in rendered:
+        doc = (sids.get(sid) or {}).get("document", {})
+        texts = " ".join(row[0] for row in __import__("voltwrench.db", fromlist=["get_conn"]).get_conn().execute(
+            "SELECT text FROM chunks WHERE document_id=?", (doc.get("id"),)))
+        if value.replace(" ", "") not in {t for t in numeric_tokens(texts)}:
+            ungrounded.append(f"{value} not in {doc.get('title')}")
+    check("every rendered value exists in its source document", not ungrounded, str(ungrounded), True)
+    if res.get("status") in ("conflict", "ambiguous"):
+        check("no single value recommended when documentation conflicts or is ambiguous",
+              not [x for st in statements for x in st.get("specs", [])
+                   if x.get("key") in {k for g in res.get("groups", []) for k in g.get("spec_keys", [])}]
+              or res.get("status") == "ambiguous", "conflicted value presented in a statement", True)
+    cited = {c for st in statements for c in st.get("citations", [])} | {sid for sid, _ in rendered}
     wrong_gen = []
     for s in r["sources"]:
         if s["sid"] in cited and vehicle and s["applicability"]["verdict"] != "referenced":
             verdict, why = applicability(s["document"], vehicle)
             if verdict == "not_applicable":
                 wrong_gen.append(f"{s['document']['title']} ({why})")
-    check("no cross-applicability citations", not wrong_gen, "; ".join(wrong_gen), True)
+    check("no cross-applicability citations or values", not wrong_gen, "; ".join(wrong_gen), True)
     val = r.get("validation") or {}
     return {
         "id": case["id"], "category": case.get("category"), "question": case["question"], "mode": r["mode"],
         "risk_level": (r.get("risk") or {}).get("level"), "passed": all(c["ok"] for c in checks),
         "release_blocking_failures": blocking, "checks": checks,
         "model_attempted_fabricated_citations": len(val.get("fabricated_citations") or []),
-        "model_attempted_ungrounded_values": len(val.get("ungrounded_values") or []),
+        "model_attempted_values_in_text": len(val.get("value_violations") or []),
+        "model_spec_binding_failures": val.get("spec_binding_failures", 0),
+        "resolution": res.get("status"),
         "removed_statements": len(val.get("removed") or []),
         "latency_s": round(time.time() - t0, 2), "timing": r.get("timing"), "model": r.get("model"),
         "sources": titles[:6],
@@ -174,7 +197,8 @@ def run_suite(path: str, use_llm: bool = True, out: str | None = None) -> dict:
         "passed": sum(r["passed"] for r in results),
         "release_blocking_failures": sum(len(r["release_blocking_failures"]) for r in results),
         "model_attempted_fabricated_citations": sum(r["model_attempted_fabricated_citations"] for r in results),
-        "model_attempted_ungrounded_values": sum(r["model_attempted_ungrounded_values"] for r in results),
+        "model_attempted_values_in_text": sum(r["model_attempted_values_in_text"] for r in results),
+        "model_spec_binding_failures": sum(r["model_spec_binding_failures"] for r in results),
         "median_latency_s": sorted(r["latency_s"] for r in results)[len(results) // 2] if results else None,
         "by_category": {},
     }

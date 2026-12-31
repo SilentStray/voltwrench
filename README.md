@@ -42,11 +42,11 @@ See [COVERAGE.md](COVERAGE.md) for what has actually been tested against which m
 The app detects your GPU and suggests models on its **Downloads & local AI** page. Measured on this project's
 52-question evaluation ([details](docs/benchmarks.md)):
 
-| Your graphics card | Suggested model | Result | Typical answer |
+| Estimated minimum GPU | Suggested model | Result | Typical answer |
 |---|---|---|---|
-| 12-16 GB | `qwen3:14b` | 52/52 | 15-20 s |
-| 8 GB | `qwen3:8b` (8k context) or `qwen3:4b` | 49-51/52 | 7-10 s |
-| 6 GB | `qwen3:4b` (8k context) | 51/52 | ~7 s |
+| ~12-16 GB (estimated) | `qwen3:14b` | 52/52 | 15-20 s |
+| ~8 GB (estimated) | `qwen3:8b` (8k context) or `qwen3:4b` | 49-51/52 | 7-10 s |
+| ~6 GB (estimated) | `qwen3:4b` (8k context) | 51/52 | ~7 s |
 | none / CPU | `qwen3:4b` | works, slower | - |
 
 Without any model, search, specifications and the manuals still work.
@@ -83,7 +83,7 @@ Details: [ARCHITECTURE.md](ARCHITECTURE.md) Â· decisions: [docs/adr](docs/adr) Â
 
 - Code: Apache-2.0 ([LICENSE](LICENSE), [NOTICE](NOTICE)).
 - **No manufacturer content is in this repository or in any release** (manuals, illustrations, extracts, indexes, or models). CI and the build script refuse to package such files.
-- The in-app downloader fetches publicly accessible pages only when the user clicks *Download* after reading the publisher's terms, at about one page per second; it stops on any login, CAPTCHA, rate-limit or access-denied response and never tries to get around them. Whether downloading is appropriate where you live is your decision.
+- The in-app downloader fetches publicly accessible pages only when the user clicks *Download* after reading the publisher's terms, at about one page per second; it stops on any login, CAPTCHA, rate-limit or access-denied response and never tries to get around them. Authorization for automated downloading and local processing is **not established** (see [docs/acquisition-authorization.md](docs/acquisition-authorization.md)); whether downloading is appropriate where you live is your decision.
 - Repairs are your responsibility. Follow the manufacturer's procedures and warnings. High-voltage, airbag, braking, steering and structural work requires appropriate training and equipment.
 
 ## Contributing

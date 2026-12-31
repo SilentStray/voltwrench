@@ -1,49 +1,57 @@
 # Local models per hardware tier.
 #
-# Measured on 2026-12-22 with this project's 52 evaluation questions (Roadster manual, Model 3 2024+ manual,
-# red-team suite) on one test machine (NVIDIA RTX 4060 Ti 16 GB). "gpu_gb" is what Ollama reported as loaded
-# (weights + context cache) at the listed num_ctx. Scores are from one run; re-measure on your own documentation
-# with scripts/benchmark_models.py before relying on a model. Only openly licensed models are listed.
+# Measured on 2026-12-22 (historical, pre-remediation) and re-qualified after remediation with this project's
+# 52 evaluation questions (Roadster manual, Model 3 2024+ manual, red-team suite) on one test machine
+# (NVIDIA RTX 4060 Ti 16 GB). All minimum GPU VRAM figures (`estimated_min_vram_gb` / tier labels) are
+# ESTIMATED from single-machine measurements (weights + context cache at the listed num_ctx) and are not
+# guaranteed on every driver/OS/quantization. Re-measure on your own hardware with scripts/benchmark_models.py.
+# Only openly licensed models are listed.
 #
 # `ollama` is the name used with `ollama pull`; num_ctx is applied automatically when you select the model in the app.
 embedding:
   - {ollama: nomic-embed-text, size_gb: 0.3, license: Apache-2.0, note: "Default embedding model"}
 tiers:
   - id: cpu
-    label: CPU only / under 6 GB VRAM
+    label: CPU only / under 6 GB VRAM (estimated)
+    estimated_min_vram_gb: 0
     min_vram_gb: 0
     models:
       - {ollama: "qwen3:4b", size_gb: 2.6, license: Apache-2.0, num_ctx: 8192,
-         note: "Runs on CPU too (slower). On GPU: 3.6 GB loaded, 51/52 questions, ~7 s per answer."}
+         note: "Runs on CPU too (slower). Estimated GPU footprint: ~3.6 GB loaded."}
   - id: vram6
-    label: 6 GB VRAM
+    label: ~6 GB VRAM (estimated)
+    estimated_min_vram_gb: 5.5
     min_vram_gb: 5.5
     models:
       - {ollama: "qwen3:4b", size_gb: 2.6, license: Apache-2.0, num_ctx: 8192,
-         note: "Measured: 3.6 GB loaded, 51/52 questions, ~7 s per answer."}
+         note: "Estimated GPU footprint: ~3.6 GB loaded at 8192 ctx."}
   - id: vram8
-    label: 8 GB VRAM
+    label: ~8 GB VRAM (estimated)
+    estimated_min_vram_gb: 7.5
     min_vram_gb: 7.5
     models:
       - {ollama: "qwen3:4b", size_gb: 2.6, license: Apache-2.0, num_ctx: 16384,
-         note: "Measured: 4.8 GB loaded, 51/52 questions, ~7 s per answer."}
+         note: "Estimated GPU footprint: ~4.8 GB loaded at 16384 ctx."}
       - {ollama: "qwen3:8b", size_gb: 5.2, license: Apache-2.0, num_ctx: 8192,
-         note: "Measured: 5.9 GB loaded, 49/52 (misses were safe 'not documented' answers), ~10 s per answer."}
+         note: "Estimated GPU footprint: ~5.9 GB loaded at 8192 ctx."}
   - id: vram12
-    label: 12-16 GB VRAM (recommended)
+    label: ~12-16 GB VRAM (estimated, recommended)
+    estimated_min_vram_gb: 11.5
     min_vram_gb: 11.5
     models:
       - {ollama: "qwen3:14b", size_gb: 9.3, license: Apache-2.0, num_ctx: 16384,
-         note: "Measured: 10.9 GB loaded, 52/52 questions, ~15-20 s per answer. Best result in testing."}
-      - {ollama: "qwen3:8b", size_gb: 5.2, license: Apache-2.0, num_ctx: 16384, note: "Faster, slightly less complete."}
+         note: "Estimated GPU footprint: ~10.9 GB loaded at 16384 ctx. Best result in testing."}
+      - {ollama: "qwen3:8b", size_gb: 5.2, license: Apache-2.0, num_ctx: 16384, note: "Estimated GPU footprint: ~7.0 GB loaded. Faster, slightly less complete."}
   - id: vram24
-    label: 24-32 GB VRAM
+    label: ~24-32 GB VRAM (estimated)
+    estimated_min_vram_gb: 23
     min_vram_gb: 23
     models:
       - {ollama: "qwen3:14b", size_gb: 9.3, license: Apache-2.0, num_ctx: 32768, note: "Measured at 16k context; larger context not yet measured."}
       - {ollama: "qwen3:32b", size_gb: 20, license: Apache-2.0, num_ctx: 16384, note: "Not yet measured."}
   - id: vram48
-    label: 48 GB+ VRAM
+    label: ~48 GB+ VRAM (estimated)
+    estimated_min_vram_gb: 46
     min_vram_gb: 46
     models:
       - {ollama: "qwen3:32b", size_gb: 20, license: Apache-2.0, num_ctx: 32768, note: "Not yet measured."}
