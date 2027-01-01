@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0 — 2027-01-01
+- **⚡ Electrical & wiring domain (PR #16):** Deterministic connector (`X…`), ground (`G…`), and fuse (`F…`) index across applicable manuals, co-occurring connector graph, HV/L4 specialist flags, verbatim warnings, and filterable voltage/current/resistance spec lookup.
+- **🧩 Parts & special tools domain (PR #17):** Deterministic part number and special service tool lookup with observed base-part revision families (`XXXXXXX-YY-A/B/C`) and direct jump to referencing procedures.
+- **🚨 Alerts & bulletins domain (PR #17):** Service Mode alert codes, DTCs, and imported service bulletins with HV/L4 flags and verbatim warnings.
+
 ## 0.1.4 — 2027-01-01
 - **Self-update restart fix:** Replaced the single-attempt `.cmd` swapper with a retry-loop PowerShell updater that waits for both the PyInstaller child and parent bootloader to release `VoltWrench.exe`, closes the pywebview window cleanly, updates the Windows Installed Apps version if registered, and relaunches `VoltWrench.exe` in the user's desktop session.
 - **Windows Installed Apps & Start Menu integration:** Added per-user installation (`--install` / `--uninstall` and **Settings → Windows installation**) installing to `%LOCALAPPDATA%\VoltWrench`, creating a Start Menu shortcut, and registering `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\VoltWrench` (no admin required; uninstall preserves `data/`).
