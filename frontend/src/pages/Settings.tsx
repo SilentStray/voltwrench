@@ -1,15 +1,66 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
+import { ErrorText, Spinner } from "../components/common";
 
 export default function Settings() {
   const [h, setH] = useState<any>(null);
   const [s, setS] = useState<any>(null);
+  const [upd, setUpd] = useState<any>(null);
+  const [updBusy, setUpdBusy] = useState<string | null>(null);
+  const [updErr, setUpdErr] = useState<string | null>(null);
   const load = () => { api.get("/api/health").then(setH); api.get("/api/setup").then(setS); };
   useEffect(load, []);
   if (!h || !s) return null;
   return (
     <div>
       <h1>Settings</h1>
+      <div className="card">
+        <h2 style={{ marginTop: 0 }}>Updates</h2>
+        <p className="small muted">
+          Installed version: <b className="mono">v{h.version}</b>. VoltWrench never checks for updates automatically.
+          Click below to check GitHub Releases; standalone Windows updates are verified against their SHA-256 checksum
+          before replacing <span className="mono">VoltWrench.exe</span> (your <span className="mono">data/</span> folder is never touched).
+        </p>
+        <ErrorText error={updErr} />
+        <div className="row" style={{ alignItems: "center", gap: 10 }}>
+          <button className="small" disabled={!!updBusy} onClick={async () => {
+            setUpdErr(null); setUpdBusy("Checking GitHub Releases…");
+            try { setUpd(await api.get("/api/updates/check")); } catch (e: any) { setUpdErr(e.message); }
+            finally { setUpdBusy(null); }
+          }}>Check for updates</button>
+          {updBusy && <Spinner label={updBusy} />}
+          {upd && !updBusy && (
+            upd.update_available
+              ? <span className="pill warn">Update available: v{upd.latest_version}</span>
+              : <span className="pill ok">Up to date (v{upd.current_version})</span>
+          )}
+        </div>
+        {upd?.update_available && (
+          <div style={{ marginTop: 10 }}>
+            {upd.release_notes && (
+              <pre className="small" style={{ whiteSpace: "pre-wrap", maxHeight: 160, overflow: "auto", background: "var(--bg)", padding: 8, borderRadius: 6 }}>
+                {upd.release_notes}
+              </pre>
+            )}
+            <div className="row" style={{ marginTop: 8, gap: 8 }}>
+              {upd.can_self_update ? (
+                <button className="primary small" disabled={!!updBusy} onClick={async () => {
+                  if (!confirm(`Download, SHA-256 verify, and install VoltWrench v${upd.latest_version}? The app will restart automatically.`)) return;
+                  setUpdErr(null); setUpdBusy(`Downloading & verifying v${upd.latest_version}…`);
+                  try {
+                    const r: any = await api.post("/api/updates/install", {});
+                    if (r.status === "restarting") setUpdBusy(`Verified! Restarting into v${r.version}…`);
+                    else { setUpdBusy(null); setUpd({ ...upd, update_available: false }); }
+                  } catch (e: any) { setUpdErr(e.message); setUpdBusy(null); }
+                }}>Download &amp; Install v{upd.latest_version}</button>
+              ) : (
+                <a className="small" href={upd.release_url} target="_blank" rel="noreferrer">Open GitHub Release v{upd.latest_version} ↗</a>
+              )}
+              <a className="small muted" href={upd.release_url} target="_blank" rel="noreferrer">Release notes ↗</a>
+            </div>
+          </div>
+        )}
+      </div>
       <div className="card">
         <h2 style={{ marginTop: 0 }}>Privacy</h2>
         <p>Your cars, VINs, repair logs and questions never leave this computer. The AI runs locally.</p>
