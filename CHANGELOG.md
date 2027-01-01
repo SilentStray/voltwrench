@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.2.1 — 2027-01-01
+- **Guided diagnostic checklists (PR #19):** Added 5 deterministic, non-invasive-first EV diagnostic decision trees (*12V No-Wake*, *Brake Noise*, *HVAC Climate*, *Charging Fault*, *Suspension Noise*) in **Diagnose a problem**, with automatic Level-4 HV/refrigerant specialist escalation, matched local manual procedures, and one-click logging to a Repair Project.
+
 ## 0.2.0 — 2027-01-01
 - **⚡ Electrical & wiring domain (PR #16):** Deterministic connector (`X…`), ground (`G…`), and fuse (`F…`) index across applicable manuals, co-occurring connector graph, HV/L4 specialist flags, verbatim warnings, and filterable voltage/current/resistance spec lookup.
 - **🧩 Parts & special tools domain (PR #17):** Deterministic part number and special service tool lookup with observed base-part revision families (`XXXXXXX-YY-A/B/C`) and direct jump to referencing procedures.
