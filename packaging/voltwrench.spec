@@ -17,6 +17,7 @@ datas = [
     (os.path.join(BACKEND, "voltwrench", "vehicles", "catalog.yaml"), os.path.join("voltwrench", "vehicles")),
     (os.path.join(BACKEND, "voltwrench", "safety", "rules.yaml"), os.path.join("voltwrench", "safety")),
     (os.path.join(BACKEND, "voltwrench", "retrieval", "glossary.yaml"), os.path.join("voltwrench", "retrieval")),
+    (os.path.join(BACKEND, "voltwrench", "diagnostics", "trees.yaml"), os.path.join("voltwrench", "diagnostics")),
     (os.path.join(ROOT, "LICENSE"), "."),
     (os.path.join(ROOT, "NOTICE"), "."),
 ]

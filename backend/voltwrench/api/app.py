@@ -714,6 +714,21 @@ def alerts_detail(code: str, vehicle_id: int | None = None):
     return bulletins.alert_detail(code, vehicle_id=vehicle_id)
 
 
+@app.get("/api/diagnostics/trees")
+def diagnostics_trees_list():
+    from ..diagnostics import trees
+    return trees.list_trees()
+
+
+@app.get("/api/diagnostics/trees/{tree_id}")
+def diagnostics_tree_get(tree_id: str, vehicle_id: int | None = None):
+    from ..diagnostics import trees
+    t = trees.get_tree(tree_id, vehicle_id=vehicle_id)
+    if t is None:
+        _err(KeyError(f"Unknown diagnostic workflow {tree_id!r}"), 404)
+    return t
+
+
 # ---------------------------------------------------------------- frontend
 _DIST = REPO_ROOT / "frontend" / "dist"
 if _DIST.exists():
