@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.1.3 — 2027-01-01
+- Moved the GitHub Releases **Updates** section from Downloads & local AI (`Setup.tsx`) to **Settings** (`Settings.tsx`).
+
 ## 0.1.2 — 2026-12-31
 - **Self-update from GitHub Releases:** Added user-initiated update check (`GET /api/updates/check`) and one-click Windows self-updater (`POST /api/updates/install`) in the **Downloads & local AI** page. Downloads are strictly restricted to GitHub release hosts via `netguard`, verified against the release's `.sha256` checksum before swapping `VoltWrench.exe`, and preserve the local `data/` folder.
 
