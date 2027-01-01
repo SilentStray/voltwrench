@@ -1,2 +1,2 @@
 """VoltWrench - local-first EV repair research assistant. Not affiliated with Tesla, Inc."""
-__version__ = "0.2.0"
+__version__ = "0.2.1"
