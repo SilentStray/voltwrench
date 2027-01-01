@@ -648,6 +648,30 @@ def updates_install():
         _err(e, 502)
 
 
+@app.get("/api/install/status")
+def install_status():
+    from .. import wininstall
+    return wininstall.install_status()
+
+
+@app.post("/api/install")
+def install_app():
+    from .. import wininstall
+    try:
+        return wininstall.install_app()
+    except Exception as e:
+        _err(e, 409)
+
+
+@app.post("/api/uninstall")
+def uninstall_app():
+    from .. import wininstall
+    try:
+        return wininstall.uninstall_app(delete_exe=True)
+    except Exception as e:
+        _err(e, 409)
+
+
 # ---------------------------------------------------------------- frontend
 _DIST = REPO_ROOT / "frontend" / "dist"
 if _DIST.exists():

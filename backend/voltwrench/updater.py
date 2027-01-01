@@ -87,32 +87,78 @@ def check_update() -> dict:
     }
 
 
-def _spawn_windows_swap(current_exe: Path, new_exe: Path) -> None:
+def _spawn_windows_swap(current_exe: Path, new_exe: Path, new_version: str = "") -> None:
+    """Spawn a detached PowerShell updater that waits for both the PyInstaller child and bootloader parent
+    to release `current_exe`, atomically swaps it (leaving data/ untouched), updates Windows Installed Apps
+    version if registered, and relaunches `current_exe` in the user's desktop session."""
     pid = os.getpid()
-    helper = Path(tempfile.gettempdir()) / f"voltwrench-update-{pid}.cmd"
-    # Waits for current VoltWrench.exe PID to exit, atomically swaps exe (leaving data/ untouched), relaunches.
-    script = (
-        "@echo off\r\n"
-        f":wait\r\n"
-        f"tasklist /FI \"PID eq {pid}\" 2>NUL | find \"{pid}\" >NUL\r\n"
-        f"if not errorlevel 1 (\r\n"
-        f"  timeout /t 1 /nobreak >NUL\r\n"
-        f"  goto wait\r\n"
-        f")\r\n"
-        f"timeout /t 1 /nobreak >NUL\r\n"
-        f"move /Y \"{current_exe}\" \"{current_exe}.old\" >NUL 2>&1\r\n"
-        f"move /Y \"{new_exe}\" \"{current_exe}\" >NUL 2>&1\r\n"
-        f"if errorlevel 1 (\r\n"
-        f"  move /Y \"{current_exe}.old\" \"{current_exe}\" >NUL 2>&1\r\n"
-        f"  exit /b 1\r\n"
-        f")\r\n"
-        f"del /F /Q \"{current_exe}.old\" >NUL 2>&1\r\n"
-        f"start \"\" \"{current_exe}\"\r\n"
-        f"del /F /Q \"%~f0\" >NUL 2>&1\r\n"
-    )
+    ppid = os.getppid()
+    helper = Path(tempfile.gettempdir()) / f"voltwrench-update-{pid}.ps1"
+    cur_esc = str(current_exe).replace("'", "''")
+    new_esc = str(new_exe).replace("'", "''")
+    dir_esc = str(current_exe.parent).replace("'", "''")
+    ver_esc = (new_version or "").replace("'", "''")
+    script = f"""$ErrorActionPreference = 'SilentlyContinue'
+$cur = '{cur_esc}'
+$new = '{new_esc}'
+$dir = '{dir_esc}'
+$ver = '{ver_esc}'
+$old = "$cur.old"
+foreach ($p in @({pid}, {ppid})) {{
+    if ($p -gt 0) {{
+        $proc = Get-Process -Id $p -ErrorAction SilentlyContinue
+        if ($proc -and $proc.ProcessName -like 'VoltWrench*') {{
+            Wait-Process -Id $p -Timeout 15 -ErrorAction SilentlyContinue
+        }}
+    }}
+}}
+$swapped = $false
+for ($i = 0; $i -lt 60; $i++) {{
+    try {{
+        if (Test-Path $old) {{ Remove-Item -Force $old -ErrorAction SilentlyContinue }}
+        Move-Item -Path $cur -Destination $old -Force -ErrorAction Stop
+        Move-Item -Path $new -Destination $cur -Force -ErrorAction Stop
+        $swapped = $true
+        break
+    }} catch {{
+        if ((Test-Path $old) -and -not (Test-Path $cur)) {{
+            Move-Item -Path $old -Destination $cur -Force -ErrorAction SilentlyContinue
+        }}
+        Start-Sleep -Milliseconds 500
+    }}
+}}
+if ($swapped) {{
+    Remove-Item -Force $old -ErrorAction SilentlyContinue
+    $regKey = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\VoltWrench'
+    if ($ver -and (Test-Path $regKey)) {{
+        Set-ItemProperty -Path $regKey -Name 'DisplayVersion' -Value $ver -ErrorAction SilentlyContinue
+    }}
+    Start-Process -FilePath $cur -WorkingDirectory $dir
+}}
+Remove-Item -Force $MyInvocation.MyCommand.Path -ErrorAction SilentlyContinue
+"""
     helper.write_text(script, encoding="utf-8")
-    flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0) | getattr(subprocess, "CREATE_NO_WINDOW", 0)
-    subprocess.Popen(["cmd.exe", "/c", str(helper)], creationflags=flags, close_fds=True)
+    flags = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0) | getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    subprocess.Popen(
+        ["powershell.exe", "-NoProfile", "-WindowStyle", "Hidden", "-ExecutionPolicy", "Bypass", "-File", str(helper)],
+        creationflags=flags,
+        close_fds=True,
+    )
+
+
+def _shutdown_for_update() -> None:
+    time.sleep(0.8)
+    try:
+        import webview
+        for w in list(getattr(webview, "windows", []) or []):
+            try:
+                w.destroy()
+            except Exception:
+                pass
+    except Exception:
+        pass
+    time.sleep(0.3)
+    os._exit(0)
 
 
 def install_latest() -> dict:
@@ -141,14 +187,10 @@ def install_latest() -> dict:
         if not ok:
             new_exe.unlink(missing_ok=True)
             raise UpdateError(f"SHA-256 mismatch (expected {expected}, got {actual}); update aborted.")
-        _spawn_windows_swap(current_exe, new_exe)
+        _spawn_windows_swap(current_exe, new_exe, info["latest_version"])
     except Exception:
         new_exe.unlink(missing_ok=True)
         raise
 
-    def _delayed_exit():
-        time.sleep(1.2)
-        os._exit(0)
-
-    threading.Thread(target=_delayed_exit, daemon=True).start()
+    threading.Thread(target=_shutdown_for_update, daemon=True).start()
     return {"status": "restarting", "version": info["latest_version"], "sha256": actual}

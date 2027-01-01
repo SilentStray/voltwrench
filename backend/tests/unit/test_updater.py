@@ -57,3 +57,10 @@ def test_check_update_parses_github_release(monkeypatch):
     assert info["latest_version"] == "9.9.9"
     assert info["asset_url"].endswith("VoltWrench.exe")
     assert info["sha256_url"].endswith("VoltWrench.exe.sha256")
+
+
+def test_wininstall_status_shape():
+    from voltwrench import wininstall
+    st = wininstall.install_status()
+    for key in ("supported", "installed", "registered", "install_path", "shortcut_exists"):
+        assert key in st
