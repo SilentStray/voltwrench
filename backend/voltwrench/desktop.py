@@ -7,6 +7,7 @@ including an Ollama process this program started (an Ollama that was already run
 from __future__ import annotations
 
 import logging
+import os
 import socket
 import sys
 import threading
@@ -38,11 +39,25 @@ def _setup_logging() -> None:
 
 
 def main() -> int:
+    args = set(sys.argv[1:])
+    if "--install" in args:
+        from . import wininstall
+        wininstall.install_app()
+        return 0
+    if "--uninstall" in args:
+        from . import wininstall
+        wininstall.uninstall_app(delete_exe=True)
+        return 0
     _setup_logging()
     log = logging.getLogger("voltwrench.desktop")
+    try:
+        from . import wininstall
+        wininstall.refresh_registry_version()
+    except Exception:
+        pass
     s = get_settings()
     s.host = "127.0.0.1"  # the desktop app is never exposed on the network
-    s.port = _free_port()
+    s.port = int(os.environ.get("VOLTWRENCH_PORT") or 0) or _free_port()
     from .api.app import app
     from .inference import manager as ai
 
@@ -61,7 +76,10 @@ def main() -> int:
     threading.Thread(target=lambda: log.info("local AI: %s", ai.ensure_running()), daemon=True, name="ai").start()
 
     try:
-        import webview  # pywebview: native window using the system web engine (WebView2 on Windows)
+        if os.environ.get("VOLTWRENCH_HEADLESS") == "1":
+            webview = None
+        else:
+            import webview  # pywebview: native window using the system web engine (WebView2 on Windows)
     except ImportError:
         webview = None
     try:
@@ -70,7 +88,8 @@ def main() -> int:
                                   text_select=True)
             webview.start(private_mode=False, storage_path=str(s.data_dir / "webview"))
         else:
-            webbrowser.open(url)
+            if os.environ.get("VOLTWRENCH_HEADLESS") != "1":
+                webbrowser.open(url)
             print(f"VoltWrench is running at {url} - press Ctrl+C to quit.")
             while t.is_alive():
                 time.sleep(1)

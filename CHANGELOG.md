@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.4 — 2027-01-01
+- **Self-update restart fix:** Replaced the single-attempt `.cmd` swapper with a retry-loop PowerShell updater that waits for both the PyInstaller child and parent bootloader to release `VoltWrench.exe`, closes the pywebview window cleanly, updates the Windows Installed Apps version if registered, and relaunches `VoltWrench.exe` in the user's desktop session.
+- **Windows Installed Apps & Start Menu integration:** Added per-user installation (`--install` / `--uninstall` and **Settings → Windows installation**) installing to `%LOCALAPPDATA%\VoltWrench`, creating a Start Menu shortcut, and registering `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\VoltWrench` (no admin required; uninstall preserves `data/`).
+
 ## 0.1.3 — 2027-01-01
 - Moved the GitHub Releases **Updates** section from Downloads & local AI (`Setup.tsx`) to **Settings** (`Settings.tsx`).
 

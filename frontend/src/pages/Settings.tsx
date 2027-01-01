@@ -8,7 +8,13 @@ export default function Settings() {
   const [upd, setUpd] = useState<any>(null);
   const [updBusy, setUpdBusy] = useState<string | null>(null);
   const [updErr, setUpdErr] = useState<string | null>(null);
-  const load = () => { api.get("/api/health").then(setH); api.get("/api/setup").then(setS); };
+  const [inst, setInst] = useState<any>(null);
+  const [instBusy, setInstBusy] = useState<boolean>(false);
+  const load = () => {
+    api.get("/api/health").then(setH);
+    api.get("/api/setup").then(setS);
+    api.get("/api/install/status").then(setInst).catch(() => {});
+  };
   useEffect(load, []);
   if (!h || !s) return null;
   return (
@@ -61,6 +67,40 @@ export default function Settings() {
           </div>
         )}
       </div>
+      {inst?.supported && (
+        <div className="card">
+          <h2 style={{ marginTop: 0 }}>Windows installation</h2>
+          <p className="small muted">
+            Install <span className="mono">VoltWrench.exe</span> to <span className="mono">{inst.install_path}</span>,
+            add a Start Menu shortcut, and register it in Windows <b>Settings → Apps → Installed apps</b> (per-user, no admin required).
+            Uninstalling removes the app and shortcut while preserving your <span className="mono">data/</span> folder.
+          </p>
+          <div className="row" style={{ alignItems: "center", gap: 10 }}>
+            {inst.installed ? (
+              <>
+                <span className="pill ok">Installed (v{inst.registered_version})</span>
+                <button className="small" disabled={instBusy} onClick={async () => {
+                  setInstBusy(true); setUpdErr(null);
+                  try { setInst(await api.post("/api/install", {})); } catch (e: any) { setUpdErr(e.message); }
+                  finally { setInstBusy(false); }
+                }}>Repair / Refresh shortcut</button>
+                <button className="small" disabled={instBusy} onClick={async () => {
+                  if (!confirm("Uninstall VoltWrench from Windows Installed Apps and Start Menu? Your data/ folder will be kept.")) return;
+                  setInstBusy(true); setUpdErr(null);
+                  try { setInst(await api.post("/api/uninstall", {})); } catch (e: any) { setUpdErr(e.message); }
+                  finally { setInstBusy(false); }
+                }}>Uninstall</button>
+              </>
+            ) : (
+              <button className="primary small" disabled={instBusy} onClick={async () => {
+                setInstBusy(true); setUpdErr(null);
+                try { setInst(await api.post("/api/install", {})); } catch (e: any) { setUpdErr(e.message); }
+                finally { setInstBusy(false); }
+              }}>Install to Start Menu &amp; Windows Apps</button>
+            )}
+          </div>
+        </div>
+      )}
       <div className="card">
         <h2 style={{ marginTop: 0 }}>Privacy</h2>
         <p>Your cars, VINs, repair logs and questions never leave this computer. The AI runs locally.</p>
