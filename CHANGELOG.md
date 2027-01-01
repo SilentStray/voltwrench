@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.1.2 — 2026-12-31
+- **Self-update from GitHub Releases:** Added user-initiated update check (`GET /api/updates/check`) and one-click Windows self-updater (`POST /api/updates/install`) in the **Downloads & local AI** page. Downloads are strictly restricted to GitHub release hosts via `netguard`, verified against the release's `.sha256` checksum before swapping `VoltWrench.exe`, and preserve the local `data/` folder.
+
 ## 0.1.1 — 2026-12-31
 - **Download resume fix:** Resuming an incomplete manual download now skips already-downloaded pages on disk and carries forward progress instead of starting over from 0; conditional (`If-None-Match`) refresh still runs when re-checking a completed manual.
 - **Multi-vehicle retrieval fix:** Pre-filter FTS5 and phrase queries by the selected vehicle's model and generation so large multi-manual knowledge bases (11,000+ procedures across all 10 manuals) do not crowd out the selected car.
