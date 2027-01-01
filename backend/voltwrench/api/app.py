@@ -672,6 +672,24 @@ def uninstall_app():
         _err(e, 409)
 
 
+@app.get("/api/electrical/overview")
+def electrical_overview(vehicle_id: int | None = None, q: str = "", kind: str | None = None):
+    from .. import electrical
+    return electrical.overview(vehicle_id=vehicle_id, q=q, kind=kind)
+
+
+@app.get("/api/electrical/detail/{code}")
+def electrical_detail(code: str, vehicle_id: int | None = None):
+    from .. import electrical
+    return electrical.detail(code, vehicle_id=vehicle_id)
+
+
+@app.get("/api/electrical/specs")
+def electrical_specs_api(vehicle_id: int | None = None, kind: str | None = None, q: str = ""):
+    from .. import electrical
+    return electrical.electrical_specs(vehicle_id=vehicle_id, kind=kind, q=q)
+
+
 # ---------------------------------------------------------------- frontend
 _DIST = REPO_ROOT / "frontend" / "dist"
 if _DIST.exists():

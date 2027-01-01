@@ -19,8 +19,12 @@ PATTERNS: list[tuple[str, re.Pattern]] = [
     ("correction_code", re.compile(r"(?<![\d.-])(?:\d{10}|\d{8})(?![\d.-])")),
     # Tool numbers referenced in procedures, e.g. "tool 1000991".
     ("tool_number", re.compile(r"(?i)(?<=tool )\d{7}\b")),
-    # Connector identifiers such as X050, J1 are context dependent; X + 2-4 digits is a safe subset.
+    # Connector identifiers such as X050, X909, X030A.
     ("connector", re.compile(r"\bX\d{2,4}[A-Z]?\b")),
+    # Ground point identifiers such as G001, G101, G204A.
+    ("ground", re.compile(r"\bG\d{3}[A-Z]?\b")),
+    # Fuse / relay designators such as F101, F24.
+    ("fuse", re.compile(r"\bF\d{2,3}\b")),
     # Firmware version strings, e.g. 2024.14.3
     ("firmware", re.compile(r"\b20\d{2}\.\d{1,2}(?:\.\d{1,3}){1,2}\b")),
 ]
