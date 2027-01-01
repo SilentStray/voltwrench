@@ -8,6 +8,8 @@ import Repairs from "./pages/Repairs";
 import Manuals from "./pages/Manuals";
 import Specs from "./pages/Specs";
 import Electrical from "./pages/Electrical";
+import Parts from "./pages/Parts";
+import Alerts from "./pages/Alerts";
 import Recalls from "./pages/Recalls";
 import Knowledge from "./pages/Knowledge";
 import Settings from "./pages/Settings";
@@ -21,6 +23,8 @@ const PAGES: [string, string, string][] = [
   ["manuals", "📖", "Service manuals"],
   ["specs", "🔩", "Specifications"],
   ["electrical", "⚡", "Electrical & wiring"],
+  ["parts", "🧩", "Parts & tools"],
+  ["alerts", "🚨", "Alerts & bulletins"],
   ["recalls", "⚠️", "Recalls"],
   ["sep2", "", ""],
   ["knowledge", "🗄️", "Knowledge base"],
@@ -67,6 +71,8 @@ export default function App() {
     case "manuals": body = <Manuals ctx={ctx} docId={arg ? decodeURIComponent(arg) : null} />; break;
     case "specs": body = <Specs ctx={ctx} />; break;
     case "electrical": body = <Electrical ctx={ctx} />; break;
+    case "parts": body = <Parts ctx={ctx} />; break;
+    case "alerts": body = <Alerts ctx={ctx} />; break;
     case "recalls": body = <Recalls ctx={ctx} />; break;
     case "knowledge": body = <Knowledge />; break;
     case "settings": body = <Settings />; break;
