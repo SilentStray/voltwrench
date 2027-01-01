@@ -1,0 +1,149 @@
+# Interactive, non-invasive-first diagnostic decision trees (Phase 3 / Issue #10).
+# Every tree starts with safe, non-invasive checks and escalates high-voltage, refrigerant,
+# or pyrotechnic branches to specialist referral (level 4).
+
+trees:
+  - id: lv-no-wake
+    title: 12V / Low-Voltage No-Wake & Dead Vehicle
+    category: electrical
+    summary: Safe step-by-step triage when the vehicle will not wake, unlock, or close contactors.
+    start: check_screen
+    nodes:
+      check_screen:
+        prompt: Does the touchscreen or mobile app respond at all, or is the vehicle completely unresponsive?
+        safety_level: 2
+        manual_query: 12V battery jump start
+        options:
+          - {label: "Completely unresponsive (no screen, no door handles)", next: check_lv_voltage}
+          - {label: "Screen turns on, but car will not shift to Drive / shows HV alert", next: check_alerts}
+      check_lv_voltage:
+        prompt: Access the low-voltage jump posts per the owner's/service manual and measure resting 12V/LV voltage (do NOT touch orange HV cables).
+        safety_level: 2
+        manual_query: 12V battery
+        options:
+          - {label: "Below 11.5 V (discharged LV battery)", outcome: "Low-voltage battery is discharged. Follow the manufacturer 12V jump/charge and LV battery replacement procedure, then inspect why the DC-DC converter (PCS) did not maintain it.", manual_query: "12V battery remove and replace"}
+          - {label: "12.0 V or higher, still no wake", next: hv_escalation}
+      check_alerts:
+        prompt: Open Service Mode -> Service Alerts (if accessible) and record exact alert codes (e.g. BMS_a*, VCFRONT_a*).
+        safety_level: 2
+        manual_query: service mode alerts
+        options:
+          - {label: "BMS / HV isolation / contactor / pyro alert present", next: hv_escalation}
+          - {label: "Only 12V / LV / gateway / MCU alert present", outcome: "Look up the exact alert code in VoltWrench (Alerts & bulletins or Ask the manuals) and check LV battery health and ground points before replacing modules.", manual_query: "12V battery"}
+      hv_escalation:
+        prompt: High-voltage interlock, contactor, or DC-DC (PCS) fault suspected.
+        safety_level: 4
+        specialist_referral: true
+        outcome: "Specialist referral (Level 4): HV battery, contactor, pyro fuse, and PCS/DC-DC diagnostics involve lethal high voltage. Follow the manufacturer isolation procedure only with HV training and PPE, or refer to a qualified EV technician."
+        manual_query: high voltage isolation
+
+  - id: brake-noise
+    title: Brake Noise, Grinding, or Pull
+    category: brakes
+    summary: Non-invasive visual and measurement triage for brake squeal, grinding, or pulling.
+    start: noise_type
+    nodes:
+      noise_type:
+        prompt: What kind of brake symptom is present?
+        safety_level: 3
+        manual_query: brake pads
+        options:
+          - {label: "Light squeal at low speed / after rain or sitting", next: rotor_rust}
+          - {label: "Harsh metal-on-metal grinding, vibration, or pulling to one side", next: pad_thickness}
+      rotor_rust:
+        prompt: Inspect rotor faces visually through the wheel spokes for light surface rust or debris trapped behind the brake shield.
+        safety_level: 1
+        manual_query: brake burnishing
+        options:
+          - {label: "Light surface rust only; pads look thick", outcome: "Surface rust from regenerative braking is common. Follow the manufacturer brake burnishing / cleaning procedure and re-check.", manual_query: "clean brake calipers"}
+          - {label: "Deep scoring on rotor or uneven wear", next: pad_thickness}
+      pad_thickness:
+        prompt: Safely lift and support the vehicle per the manual, remove the wheel, and measure inner and outer pad lining thickness and rotor runout/thickness.
+        safety_level: 3
+        manual_query: brake pad kit
+        options:
+          - {label: "Pads below minimum spec or uneven inner vs outer wear", outcome: "Replace brake pads (and rotors if below minimum thickness / scored) using the exact manufacturer procedure, replacing single-use caliper bolts and torquing to the verified spec for your brake configuration (Base vs Sport/Performance).", manual_query: "brake caliper"}
+          - {label: "Pads within spec, but caliper slide pins stiff or boot torn", outcome: "Service or replace caliper hardware/pins per the manufacturer caliper procedure, verify torque values, and complete post-repair brake pedal check before driving.", manual_query: "brake caliper"}
+
+  - id: hvac-climate
+    title: A/C or Cabin Heat Not Working
+    category: hvac
+    summary: Triage airflow, cabin filter, and radiator debris before escalating refrigerant or HV compressor faults.
+    start: airflow_check
+    nodes:
+      airflow_check:
+        prompt: Is air blowing strongly from the vents at high fan speed?
+        safety_level: 1
+        manual_query: cabin air filter
+        options:
+          - {label: "Weak or no airflow", next: filter_blower}
+          - {label: "Strong airflow, but air is not cold (A/C) or not warm (heat)", next: condenser_check}
+      filter_blower:
+        prompt: Check the cabin air filter for heavy clogging or moisture and listen for blower motor operation.
+        safety_level: 1
+        manual_query: combination filter HVAC
+        options:
+          - {label: "Cabin filter severely clogged", outcome: "Replace the cabin air filter(s) per the manual and re-test airflow.", manual_query: "combination filter HVAC"}
+          - {label: "Filter is clean; blower motor not running", outcome: "Check blower fuse/connector and HVAC alerts in Service Mode before replacing the blower assembly.", manual_query: "blower motor"}
+      condenser_check:
+        prompt: Visually inspect the front radiator/condenser intake for leaves/debris and check if the radiator fan runs when A/C is commanded ON.
+        safety_level: 2
+        manual_query: condenser radiator fan
+        options:
+          - {label: "Radiator/condenser blocked with debris", outcome: "Clean the condenser/radiator fins carefully per the manufacturer maintenance procedure and re-test cooling.", manual_query: "radiator clean"}
+          - {label: "Intake clear and fan runs, still no cooling/heating", next: hvac_specialist}
+      hvac_specialist:
+        prompt: Refrigerant circuit, heat pump supermanifold, or high-voltage A/C compressor fault suspected.
+        safety_level: 4
+        specialist_referral: true
+        outcome: "Specialist referral (Level 4): A/C compressor and refrigerant/heat-pump service involve both high voltage and pressurized refrigerant. Refer to a certified HVAC/EV technician with recovery equipment and HV training."
+        manual_query: A/C compressor
+
+  - id: charging-fault
+    title: Charging Fails or Stops Early
+    category: charging
+    summary: Isolate EVSE / outlet / charge-port latch issues from onboard charger (PCS) or HV pack faults.
+    start: evse_check
+    nodes:
+      evse_check:
+        prompt: Does the issue happen on ALL chargers (AC Wall Connector, Mobile Connector, and DC Supercharger) or only one?
+        safety_level: 1
+        manual_query: charge port
+        options:
+          - {label: "Only on one AC charger / outlet", outcome: "Likely EVSE, wall outlet wiring, ground fault, or thermal derating at the outlet/plug. Inspect the plug for heat discoloration and test on a known-good charger.", manual_query: "mobile connector"}
+          - {label: "Fails on multiple AC chargers, but DC Supercharging works", next: pcs_escalation}
+          - {label: "Charge handle will not latch / charge port door will not open", next: latch_check}
+      latch_check:
+        prompt: Inspect the charge port pins and latch for debris, ice, or physical damage (do NOT insert metal tools into the port).
+        safety_level: 2
+        manual_query: charge port
+        options:
+          - {label: "Debris or ice obstructed the latch", outcome: "Clear non-conductive debris/ice safely and verify latch engagement."}
+          - {label: "Port is clear but latch/door actuator fails", outcome: "Look up the charge port door / manual release procedure in your vehicle's service manual; if charge port replacement is required, note it is a Level 4 HV procedure.", manual_query: "charge port remove and replace"}
+      pcs_escalation:
+        prompt: Onboard charger (PCS) or HV charge-port busbar fault suspected.
+        safety_level: 4
+        specialist_referral: true
+        outcome: "Specialist referral (Level 4): Power Conversion System (PCS) and HV charge port internals carry high voltage. Follow manufacturer HV isolation procedures only with HV qualification."
+        manual_query: power conversion system
+
+  - id: suspension-noise
+    title: Suspension Clunk, Squeak, or Vibration
+    category: suspension
+    summary: Safe tire/lug verification and non-invasive suspension link inspection.
+    start: lug_check
+    nodes:
+      lug_check:
+        prompt: First check tire pressure, uneven tread wear, and confirm wheel lug nuts/bolts are properly torqued.
+        safety_level: 3
+        manual_query: wheel lug nut torque
+        options:
+          - {label: "Lug nuts loose or tire damaged/severely uneven", outcome: "Torque wheel lug nuts to the verified spec for your model, inspect tire/wheel for damage, and schedule a four-wheel alignment if tread wear is uneven.", manual_query: "four wheel alignment"}
+          - {label: "Tires and lug torque are OK", next: noise_pattern}
+      noise_pattern:
+        prompt: When is the noise most noticeable?
+        safety_level: 3
+        manual_query: front upper control arm
+        options:
+          - {label: "Squeak/creak when turning steering wheel or going over speed bumps", outcome: "Inspect front upper control arm (FUCA) ball joint boot and lower lateral/compliance link bushings for play or torn boots per the service manual.", manual_query: "upper control arm"}
+          - {label: "Clunk over sharp bumps or during braking/acceleration", outcome: "Inspect sway bar end links, compliance link bushings, and subframe/knuckle fasteners per the service manual; torque any replaced suspension fasteners at ride height where specified.", manual_query: "stabilizer bar link"}

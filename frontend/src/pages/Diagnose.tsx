@@ -2,6 +2,7 @@ import { useState } from "react";
 import { api, type AskResponse, type Source, type Vehicle } from "../api";
 import type { Ctx } from "../App";
 import AnswerView from "../components/AnswerView";
+import DiagnosticTree from "../components/DiagnosticTree";
 import DocPanel from "../components/DocPanel";
 import VehicleForm from "../components/VehicleForm";
 import { ErrorText, Spinner } from "../components/common";
@@ -116,6 +117,8 @@ export default function Diagnose({ ctx }: { ctx: Ctx }) {
           <p className="small muted" style={{ marginTop: 12 }}>Everything stays on this computer. The local AI only summarises the imported manufacturer documentation and must cite it; it will say so when the documentation doesn't cover your problem.</p>
         </div>
       )}
+
+      {step <= 2 && <DiagnosticTree ctx={ctx} />}
 
       {step === 3 && result && (
         <>
