@@ -690,6 +690,30 @@ def electrical_specs_api(vehicle_id: int | None = None, kind: str | None = None,
     return electrical.electrical_specs(vehicle_id=vehicle_id, kind=kind, q=q)
 
 
+@app.get("/api/parts/overview")
+def parts_overview(vehicle_id: int | None = None, q: str = "", kind: str = "part_number", revisions_only: bool = False):
+    from .. import parts
+    return parts.overview(vehicle_id=vehicle_id, q=q, kind=kind, revisions_only=revisions_only)
+
+
+@app.get("/api/parts/detail/{code}")
+def parts_detail(code: str, vehicle_id: int | None = None, kind: str = "part_number"):
+    from .. import parts
+    return parts.detail(code, vehicle_id=vehicle_id, kind=kind)
+
+
+@app.get("/api/alerts/overview")
+def alerts_overview(vehicle_id: int | None = None, q: str = ""):
+    from .. import bulletins
+    return bulletins.list_alerts(vehicle_id=vehicle_id, q=q)
+
+
+@app.get("/api/alerts/detail/{code}")
+def alerts_detail(code: str, vehicle_id: int | None = None):
+    from .. import bulletins
+    return bulletins.alert_detail(code, vehicle_id=vehicle_id)
+
+
 # ---------------------------------------------------------------- frontend
 _DIST = REPO_ROOT / "frontend" / "dist"
 if _DIST.exists():
